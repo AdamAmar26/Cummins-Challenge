@@ -1,0 +1,33 @@
+{
+  "cummins_isx_fault_codes": [
+    {"code": "111", "description": "ECM Critical Internal Failure", "severity": "critical", "system": "ECM"},
+    {"code": "115", "description": "Engine Magnetic Speed/Position Sensor Signal Loss", "severity": "critical", "system": "speed_sensor"},
+    {"code": "122", "description": "Intake Manifold Pressure Sensor Circuit — Voltage Above Normal", "severity": "moderate", "system": "intake"},
+    {"code": "123", "description": "Intake Manifold Pressure Sensor Circuit — Voltage Below Normal", "severity": "moderate", "system": "intake"},
+    {"code": "125", "description": "Intake Manifold Pressure Below Normal Operating Range", "severity": "moderate", "system": "intake"},
+    {"code": "131", "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Above Normal", "severity": "moderate", "system": "throttle"},
+    {"code": "132", "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Below Normal", "severity": "moderate", "system": "throttle"},
+    {"code": "143", "description": "Engine Oil Rifle Pressure Below Normal Operating Range", "severity": "critical", "system": "lubrication"},
+    {"code": "144", "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Above Normal", "severity": "low", "system": "cooling"},
+    {"code": "145", "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Below Normal", "severity": "low", "system": "cooling"},
+    {"code": "146", "description": "Engine Coolant Temperature High — Moderately Severe", "severity": "moderate", "system": "cooling"},
+    {"code": "151", "description": "Engine Coolant Temperature High — Most Severe (STOP ENGINE)", "severity": "critical", "system": "cooling"},
+    {"code": "153", "description": "Intake Manifold Temperature Sensor Circuit — Voltage Above Normal", "severity": "low", "system": "intake"},
+    {"code": "154", "description": "Intake Manifold Temperature Sensor Circuit — Voltage Below Normal", "severity": "low", "system": "intake"},
+    {"code": "195", "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor High", "severity": "moderate", "system": "cooling"},
+    {"code": "196", "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor Low", "severity": "moderate", "system": "cooling"},
+    {"code": "212", "description": "Engine Oil Temperature Sensor Circuit — Voltage Above Normal", "severity": "moderate", "system": "lubrication"},
+    {"code": "213", "description": "Engine Oil Temperature Sensor Circuit — Voltage Below Normal", "severity": "moderate", "system": "lubrication"},
+    {"code": "221", "description": "Barometric Pressure Sensor Circuit — Voltage Above Normal", "severity": "low", "system": "intake"},
+    {"code": "222", "description": "Barometric Pressure Sensor Circuit — Voltage Below Normal", "severity": "low", "system": "intake"},
+    {"code": "227", "description": "Sensor Supply Voltage 1 — Voltage Below Normal", "severity": "moderate", "system": "electrical"},
+    {"code": "415", "description": "Engine Oil Pressure Low — Critical Level", "severity": "critical", "system": "lubrication"},
+    {"code": "427", "description": "Aftertreatment 1 Exhaust Gas Temperature Sensor — Above Normal", "severity": "moderate", "system": "aftertreatment"},
+    {"code": "559", "description": "Engine Fuel Pressure Low — Idle Condition", "severity": "moderate", "system": "fuel"},
+    {"code": "2185", "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Above Normal", "severity": "low", "system": "turbocharger"},
+    {"code": "2186", "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Below Normal", "severity": "low", "system": "turbocharger"},
+    {"code": "2375", "description": "Coolant Level Low — Derate Active", "severity": "critical", "system": "cooling"},
+    {"code": "3714", "description": "Turbocharger Speed Sensor — Data Erratic", "severity": "moderate", "system": "turbocharger"},
+    {"code": "3868", "description": "Turbocharger 1 Compressor Outlet Pressure — Above Normal", "severity": "moderate", "system": "turbocharger"}
+  ]
+}

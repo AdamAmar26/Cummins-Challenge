@@ -1,0 +1,66 @@
+{
+  "description": "Example decision log entries demonstrating the full audit trail for a single overheating ticket workflow.",
+  "note": "These are synthetic examples showing the exact schema stored in decision_logs.sqlite3.",
+  "entries": [
+    {
+      "id": 1,
+      "timestamp": "2025-10-15T14:32:01.447Z",
+      "workflow_id": "WF-8A3F1B",
+      "ticket_id": "TKT-47291",
+      "agent_name": "EvidenceAgent",
+      "agent_version": "v2",
+      "input_json": "{\"workflow_id\": \"WF-8A3F1B\", \"ticket_id\": \"TKT-47291\", \"issue_text\": \"Engine temperature gauge in red zone. Steam visible from under hood.\", \"evidence\": {\"fault_codes\": [\"146\"], \"coolant_temp_c\": 105}, \"location_context\": \"Remote construction site — Blue Ridge Mountains, VA\"}",
+      "output_json": "{\"missing_evidence\": [\"coolant_level_visual\", \"radiator_cap_condition\", \"hose_leak_inspection\", \"fan_belt_tension\", \"oil_color_check\"], \"steps\": [\"1. STOP ENGINE IMMEDIATELY \\u2014 Code 146 indicates high coolant temp. Do not restart.\", \"2. Keep clear of engine bay \\u2014 allow 30 minutes minimum cooldown.\", \"3. With engine cold: check coolant reservoir level (Low/Normal/High).\", \"4. Inspect all visible coolant hoses for cracks, swelling, or wet spots.\", \"5. Check fan belt tension \\u2014 should deflect ~1.5 cm under firm thumb pressure.\", \"6. Check under engine for green/orange fluid puddles.\"], \"stop_and_escalate_if\": [\"Active steam or smoke rising from engine bay with engine OFF\", \"Oil dipstick shows milky or foamy oil\", \"Temperature gauge re-enters red zone within 10 minutes of restart\"]}",
+      "confidence": null,
+      "escalation_required": false,
+      "status": "logged",
+      "human_approver": null,
+      "notes": null
+    },
+    {
+      "id": 2,
+      "timestamp": "2025-10-15T14:32:18.892Z",
+      "workflow_id": "WF-8A3F1B",
+      "ticket_id": "TKT-47291",
+      "agent_name": "TriageAgent",
+      "agent_version": "v2",
+      "input_json": "{\"workflow_id\": \"WF-8A3F1B\", \"ticket_id\": \"TKT-47291\", \"issue_text\": \"Engine temperature gauge in red zone. Steam visible from under hood.\", \"evidence\": {\"fault_codes\": [\"146\"], \"coolant_temp_c\": 105, \"coolant_level\": \"low\", \"oil_level\": \"normal\"}, \"location_context\": \"Remote construction site — Blue Ridge Mountains, VA\"}",
+      "output_json": "{\"suspected_root_causes\": [\"External coolant leak — hose joint, water pump seal, or radiator crack\", \"Radiator blockage from construction site debris\", \"Thermostat stuck in closed position\"], \"risk_level\": \"high\", \"recommended_next_steps\": [\"Stop engine and allow 30-minute cooldown before any inspection\", \"Visually inspect all coolant hoses and connections for drips or cracks\", \"Check radiator fins for mud or debris blockage\", \"Top up coolant with approved Fleetguard premix if coolant level confirmed low\", \"Monitor temperature for 15 minutes at idle before resuming work\"], \"confidence\": 0.68, \"safety_notes\": [\"Never remove radiator cap on hot engine \\u2014 steam burn risk\", \"Coolant temp > 104\\u00b0C can cause cylinder head warping if engine continues running\", \"If coolant loss recurs within 1 hour of refill, cease operation and contact supervisor\"]}",
+      "confidence": 0.68,
+      "escalation_required": false,
+      "status": "logged",
+      "human_approver": null,
+      "notes": null
+    },
+    {
+      "id": 3,
+      "timestamp": "2025-10-15T14:32:19.103Z",
+      "workflow_id": "WF-8A3F1B",
+      "ticket_id": "TKT-47291",
+      "agent_name": "EscalationAgent",
+      "agent_version": "v2",
+      "input_json": "{\"triage\": {\"suspected_root_causes\": [\"External coolant leak\"], \"risk_level\": \"high\", \"confidence\": 0.68, \"safety_notes\": []}}",
+      "output_json": "{\"escalation_required\": true, \"reason_codes\": [\"LOW_CONFIDENCE\", \"HIGH_RISK\"], \"required_role\": \"supervisor\", \"approval_required_for_actions\": []}",
+      "confidence": 0.68,
+      "escalation_required": true,
+      "status": "pending_approval",
+      "human_approver": null,
+      "notes": null
+    },
+    {
+      "id": 4,
+      "timestamp": "2025-10-15T14:47:33.218Z",
+      "workflow_id": "WF-8A3F1B",
+      "ticket_id": "TKT-47291",
+      "agent_name": "EscalationAgent",
+      "agent_version": "v2",
+      "input_json": "{\"triage\": {\"suspected_root_causes\": [\"External coolant leak\"], \"risk_level\": \"high\", \"confidence\": 0.68}}",
+      "output_json": "{\"escalation_required\": true, \"reason_codes\": [\"LOW_CONFIDENCE\", \"HIGH_RISK\"], \"required_role\": \"supervisor\", \"approval_required_for_actions\": []}",
+      "confidence": 0.68,
+      "escalation_required": true,
+      "status": "approved",
+      "human_approver": "Sarah Chen (Site Supervisor)",
+      "notes": "Confirmed coolant leak at upper radiator hose. Authorised tech to top up with Fleetguard EX-L and apply hose clamp. Order replacement hose for tomorrow morning delivery."
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+import { useEffect, useState, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard, ListChecks, FileText, LogOut,
+  Bell, TrendingUp, AlertTriangle, CheckCircle,
+} from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { useWebSocket } from '../../hooks/useWebSocket'
+import { fetchKPIs, fetchPendingApprovals } from '../../services/api'
+import type { KPIs, PendingApproval, WsMessage, WsEscalationMsg } from '../../types'
+import { RiskBadge } from '../../components/RiskBadge'
+import { ConfidenceMeter } from '../../components/ConfidenceMeter'
+
+export default function SupervisorDashboard() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [kpis, setKpis] = useState<KPIs | null>(null)
+  const [pending, setPending] = useState<PendingApproval[]>([])
+  const [newAlerts, setNewAlerts] = useState<WsEscalationMsg[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const load = useCallback(async () => {
+    try {
+      const [k, p] = await Promise.all([fetchKPIs(), fetchPendingApprovals()])
+      setKpis(k)
+      setPending(p)
+    } catch {}
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  useWebSocket('supervisor', (msg: WsMessage) => {
+    if (msg.type === 'ESCALATION_REQUIRED') {
+      const esc = msg as WsEscalationMsg
+      setNewAlerts((prev) => [esc, ...prev].slice(0, 10))
+      load()
+    }
+  })
+
+  const kpiCards = kpis
+    ? [
+        {
+          label: 'Pending Approvals',
+          value: kpis.pending_approvals,
+          icon: <AlertTriangle size={20} className="text-amber-600" />,
+          color: kpis.pending_approvals > 0 ? 'border-amber-300 bg-amber-50' : '',
+        },
+        {
+          label: 'Total Tickets',
+          value: kpis.total_tickets,
+          icon: <ListChecks size={20} className="text-blue-600" />,
+          color: '',
+        },
+        {
+          label: 'Resolved',
+          value: kpis.resolved_tickets,
+          icon: <CheckCircle size={20} className="text-green-600" />,
+          color: '',
+        },
+        {
+          label: 'Avg Confidence',
+          value: `${kpis.avg_confidence_pct}%`,
+          icon: <TrendingUp size={20} className="text-purple-600" />,
+          color: '',
+        },
+        {
+          label: 'Escalation Rate',
+          value: `${kpis.escalation_rate_pct}%`,
+          icon: <Bell size={20} className="text-red-500" />,
+          color: '',
+        },
+        {
+          label: 'FTFR Estimate',
+          value: `${kpis.ftfr_estimate_pct}%`,
+          icon: <TrendingUp size={20} className="text-teal-600" />,
+          color: '',
+        },
+      ]
+    : []
+
+  return (
+    <div className="min-h-screen bg-gray-100">
+      {/* Header */}
+      <header className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center justify-between shadow-md">
+        <div>
+          <p className="text-xs text-blue-200">Supervisor Dashboard</p>
+          <h1 className="text-xl font-bold">{user?.name}</h1>
+        </div>
+        <div className="flex items-center gap-4">
+          {newAlerts.length > 0 && (
+            <button
+              onClick={() => navigate('/supervisor/escalations')}
+              className="relative"
+            >
+              <Bell size={22} className="text-amber-300 animate-bounce" />
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold">
+                {newAlerts.length}
+              </span>
+            </button>
+          )}
+          <button
+            onClick={() => { logout(); navigate('/login') }}
+            className="text-blue-200 hover:text-white"
+          >
+            <LogOut size={20} />
+          </button>
+        </div>
+      </header>
+
+      <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+        {/* Live escalation alerts */}
+        {newAlerts.length > 0 && (
+          <div className="rounded-xl border-2 border-red-400 bg-red-50 p-4 space-y-2">
+            <h2 className="text-sm font-bold text-red-800 flex items-center gap-2">
+              <Bell size={16} /> New Escalation Alert{newAlerts.length > 1 ? 's' : ''}
+            </h2>
+            {newAlerts.slice(0, 3).map((alert, i) => (
+              <div key={i} className="flex items-center justify-between bg-white rounded-lg p-3 shadow-sm">
+                <div>
+                  <p className="text-xs font-mono text-gray-500">{alert.ticket_id}</p>
+                  <p className="text-sm text-gray-800 line-clamp-1">{alert.issue_text}</p>
+                  <div className="flex items-center gap-2 mt-1">
+                    <RiskBadge level={alert.risk_level} size="sm" />
+                    <span className="text-xs text-gray-500">
+                      Confidence: {alert.confidence}%
+                    </span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => navigate('/supervisor/escalations')}
+                  className="btn-danger text-xs px-3 py-1.5 ml-3"
+                >
+                  Review
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() => setNewAlerts([])}
+              className="text-xs text-red-600 underline"
+            >
+              Dismiss alerts
+            </button>
+          </div>
+        )}
+
+        {/* KPI grid */}
+        {loading ? (
+          <div className="text-center text-gray-400 text-sm py-8">Loading KPIs…</div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {kpiCards.map((card) => (
+              <div key={card.label} className={`bg-white rounded-xl border p-4 shadow-sm ${card.color}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  {card.icon}
+                  <span className="text-xs text-gray-500">{card.label}</span>
+                </div>
+                <p className="text-2xl font-bold text-gray-800">{card.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Pending approvals preview */}
+        <div className="bg-white rounded-xl border shadow-sm">
+          <div className="flex items-center justify-between p-4 border-b">
+            <h2 className="text-sm font-semibold text-gray-700">
+              Pending Approvals ({pending.length})
+            </h2>
+            <button
+              onClick={() => navigate('/supervisor/escalations')}
+              className="text-xs text-blue-600 hover:underline"
+            >
+              View All →
+            </button>
+          </div>
+          {pending.length === 0 ? (
+            <div className="p-8 text-center text-gray-400 text-sm">
+              <CheckCircle size={32} className="mx-auto text-green-300 mb-2" />
+              No pending approvals
+            </div>
+          ) : (
+            <div className="divide-y">
+              {pending.slice(0, 5).map((item) => {
+                let triage = null
+                try { triage = JSON.parse(item.log.output_json) } catch {}
+                return (
+                  <div key={item.log.id} className="p-4 flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-mono text-gray-400 mb-1">{item.ticket?.ticket_id}</p>
+                      <p className="text-sm text-gray-800 line-clamp-2">
+                        {item.ticket?.issue_text ?? '—'}
+                      </p>
+                      {triage?.risk_level && (
+                        <div className="flex items-center gap-2 mt-2">
+                          <RiskBadge level={triage.risk_level} size="sm" />
+                          {triage.confidence != null && (
+                            <span className="text-xs text-gray-500">
+                              {Math.round(triage.confidence * 100)}% confidence
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => navigate('/supervisor/escalations')}
+                      className="btn-primary text-xs px-3 py-1.5 flex-shrink-0"
+                    >
+                      Review
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Nav buttons */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            onClick={() => navigate('/supervisor/escalations')}
+            className="btn-secondary flex items-center gap-3 p-4 rounded-xl text-left"
+          >
+            <ListChecks size={24} className="text-amber-600" />
+            <div>
+              <p className="font-semibold text-gray-800">Escalation Queue</p>
+              <p className="text-xs text-gray-500">Review and approve/deny pending decisions</p>
+            </div>
+          </button>
+          <button
+            onClick={() => navigate('/supervisor/audit')}
+            className="btn-secondary flex items-center gap-3 p-4 rounded-xl text-left"
+          >
+            <FileText size={24} className="text-blue-600" />
+            <div>
+              <p className="font-semibold text-gray-800">Audit Log</p>
+              <p className="text-xs text-gray-500">Full decision trail with export</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,117 @@
+import axios from 'axios'
+import type {
+  ServiceTicket,
+  TicketDetail,
+  WorkflowResult,
+  PendingApproval,
+  ApprovalAction,
+  KPIs,
+} from '../types'
+
+// Empty string → uses Vite dev-server proxy (vite.config.ts).
+// Set VITE_API_URL in production to point at the real backend host.
+const BASE_URL = import.meta.env.VITE_API_URL ?? ''
+
+export const api = axios.create({
+  baseURL: BASE_URL,
+  timeout: 120_000,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+// ---- Tickets ----
+
+export async function fetchTickets(params?: {
+  status?: string
+  priority?: string
+  limit?: number
+}): Promise<ServiceTicket[]> {
+  const res = await api.get('/tickets', { params })
+  return res.data
+}
+
+export async function createTicket(payload: {
+  ticket_id?: string
+  workflow_id?: string
+  issue_text: string
+  evidence?: Record<string, unknown>
+  location_context?: string
+  priority?: string
+  assigned_tech?: string
+  offline_created?: boolean
+}): Promise<ServiceTicket> {
+  const res = await api.post('/tickets', payload)
+  return res.data
+}
+
+export async function fetchTicketDetail(ticketId: string): Promise<TicketDetail> {
+  const res = await api.get(`/tickets/${ticketId}`)
+  return res.data
+}
+
+export async function patchTicket(
+  ticketId: string,
+  update: { status?: string; evidence?: Record<string, unknown>; priority?: string },
+): Promise<ServiceTicket> {
+  const res = await api.patch(`/tickets/${ticketId}`, update)
+  return res.data
+}
+
+// ---- Workflow ----
+
+export async function runWorkflow(payload: {
+  workflow_id: string
+  ticket_id: string
+  issue_text: string
+  evidence: Record<string, unknown>
+  location_context?: string
+}): Promise<WorkflowResult> {
+  const res = await api.post('/workflow/run', payload)
+  return res.data
+}
+
+// ---- Approval ----
+
+export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
+  const res = await api.get('/approval/pending')
+  return res.data
+}
+
+export async function submitApproval(
+  logId: number,
+  payload: {
+    supervisor_id: string
+    supervisor_name: string
+    action: ApprovalAction
+    notes?: string
+  },
+): Promise<{ status: string; action: string; ticket_id: string }> {
+  const res = await api.post(`/approval/${logId}`, payload)
+  return res.data
+}
+
+// ---- Logs ----
+
+export async function fetchLogs(params?: {
+  agent_name?: string
+  ticket_id?: string
+  status?: string
+  limit?: number
+  offset?: number
+}): Promise<{ total: number; logs: import('../types').DecisionLog[] }> {
+  const res = await api.get('/logs', { params })
+  return res.data
+}
+
+// ---- KPIs ----
+
+export async function fetchKPIs(): Promise<KPIs> {
+  const res = await api.get('/kpis')
+  return res.data
+}
+
+// ---- Health ----
+
+export async function fetchHealth(): Promise<{ status: string }> {
+  const res = await api.get('/health')
+  return res.data
+}

@@ -1,0 +1,405 @@
+"""
+Synthetic service ticket generator for the Cummins Challenge demo.
+
+Produces 50+ realistic tickets across 5 engine fault scenarios.
+All data is entirely synthetic — no real vehicle or customer information.
+
+Usage:
+    python dataset/generate_synthetic.py
+Outputs:
+    dataset/synthetic_tickets.json
+"""
+
+import json
+import random
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+random.seed(42)
+
+LOCATIONS = [
+    "Remote construction site — Blue Ridge Mountains, VA",
+    "Agricultural field — Central Valley, CA",
+    "Mining operation — Powder River Basin, WY",
+    "Highway rest stop — I-80, NE",
+    "Logging site — Pacific Northwest, OR",
+    "Offshore support dock — Gulf of Mexico, TX",
+    "Desert construction site — Mojave, CA",
+    "Quarry operation — Appalachian foothills, KY",
+]
+
+CONNECTIVITY = ["offline", "intermittent", "online"]
+
+TECH_NAMES = [
+    "J. Martinez", "R. Thompson", "S. Patel", "D. Kim", "A. Williams",
+    "C. Johnson", "M. Davis", "L. Brown", "T. Wilson", "N. Garcia",
+]
+
+
+def random_ticket_id() -> str:
+    return f"TKT-{random.randint(10000, 99999)}"
+
+
+def random_workflow_id() -> str:
+    return str(uuid.uuid4())[:8].upper()
+
+
+def random_timestamp(days_back: int = 14) -> str:
+    base = datetime.utcnow() - timedelta(days=days_back)
+    offset = timedelta(
+        days=random.randint(0, days_back),
+        hours=random.randint(0, 23),
+        minutes=random.randint(0, 59),
+    )
+    return (base + offset).isoformat() + "Z"
+
+
+# ---------------------------------------------------------------------------
+# Scenario 1: Engine Overheating (PRIMARY DEMO SCENARIO)
+# ---------------------------------------------------------------------------
+
+def gen_overheating_tickets(n: int = 12) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Engine temperature gauge in red zone. Steam visible from under hood. Engine making knocking noise.",
+            "fault_codes": ["151", "195"],
+            "coolant_temp_c": random.randint(105, 115),
+            "coolant_level": "critically_low",
+            "oil_level": "normal",
+            "expected_risk": "high",
+            "expected_confidence_range": (0.70, 0.85),
+        },
+        {
+            "issue_text": "Overheating warning light on. Coolant temperature rising slowly over last 2 hours of operation.",
+            "fault_codes": ["146"],
+            "coolant_temp_c": random.randint(97, 104),
+            "coolant_level": "low",
+            "oil_level": "normal",
+            "expected_risk": "medium",
+            "expected_confidence_range": (0.65, 0.80),
+        },
+        {
+            "issue_text": "Coolant temperature sensor alarm triggered. No visible steam but gauge showing 103°C.",
+            "fault_codes": ["144", "146"],
+            "coolant_temp_c": 103,
+            "coolant_level": "normal",
+            "oil_level": "normal",
+            "expected_risk": "medium",
+            "expected_confidence_range": (0.55, 0.75),
+        },
+        {
+            "issue_text": "Engine suddenly lost power and coolant alarm triggered at same time. White smoke from exhaust.",
+            "fault_codes": ["151", "2375"],
+            "coolant_temp_c": 112,
+            "coolant_level": "critically_low",
+            "oil_level": "normal",
+            "oil_color": "milky_brown",
+            "expected_risk": "high",
+            "expected_confidence_range": (0.80, 0.92),
+        },
+    ]
+    for i in range(n):
+        v = random.choice(variants)
+        evidence = {
+            "coolant_temp_c": v["coolant_temp_c"] + random.randint(-2, 2),
+            "fault_codes": v["fault_codes"],
+            "coolant_level": v["coolant_level"],
+            "oil_level": v.get("oil_level", "normal"),
+            "engine_rpm_at_fault": random.choice([800, 1200, 1500, 1800]),
+            "ambient_temp_c": random.randint(28, 42),
+        }
+        if "oil_color" in v:
+            evidence["oil_color"] = v["oil_color"]
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "engine_overheating",
+            "issue_text": v["issue_text"],
+            "evidence": evidence,
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "expected_confidence_range": v["expected_confidence_range"],
+                "scenario_notes": "Primary demo scenario — engine overheating at remote site",
+            },
+        })
+    return tickets
+
+
+# ---------------------------------------------------------------------------
+# Scenario 2: Low Oil Pressure
+# ---------------------------------------------------------------------------
+
+def gen_oil_pressure_tickets(n: int = 10) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Low oil pressure warning light flashing. Engine running rough, unusual tapping noise.",
+            "fault_codes": ["415", "143"],
+            "oil_pressure_psi": random.randint(8, 18),
+            "oil_level": "critically_low",
+            "expected_risk": "high",
+        },
+        {
+            "issue_text": "Oil pressure dropped during heavy load operation. Returned to normal at idle.",
+            "fault_codes": ["143"],
+            "oil_pressure_psi": random.randint(20, 28),
+            "oil_level": "low",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Oil pressure sensor alarm. No audible change in engine note.",
+            "fault_codes": ["415"],
+            "oil_pressure_psi": random.randint(12, 22),
+            "oil_level": "normal",
+            "expected_risk": "medium",
+        },
+    ]
+    for i in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "low_oil_pressure",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "oil_pressure_psi": v["oil_pressure_psi"] + random.randint(-2, 2),
+                "fault_codes": v["fault_codes"],
+                "oil_level": v["oil_level"],
+                "oil_color": random.choice(["normal_amber", "dark_brown", "black"]),
+                "engine_hours_since_last_service": random.randint(100, 500),
+                "coolant_temp_c": random.randint(82, 95),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Oil pressure failure scenario",
+            },
+        })
+    return tickets
+
+
+# ---------------------------------------------------------------------------
+# Scenario 3: Turbocharger Underboost / Overboost
+# ---------------------------------------------------------------------------
+
+def gen_turbocharger_tickets(n: int = 10) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Engine lacking power. Black smoke from exhaust. Boost pressure lower than normal.",
+            "fault_codes": ["125", "3714"],
+            "boost_pressure_psi": random.randint(8, 14),
+            "exhaust_smoke_color": "black",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Turbocharger whining noise. Intermittent power loss. No fault codes yet.",
+            "fault_codes": [],
+            "boost_pressure_psi": random.randint(12, 18),
+            "exhaust_smoke_color": "blue_grey",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Turbo boost alarm. Engine derated to 60% power automatically. Cannot resume full load.",
+            "fault_codes": ["3868", "3714"],
+            "boost_pressure_psi": random.randint(28, 38),
+            "exhaust_smoke_color": "none",
+            "expected_risk": "high",
+        },
+    ]
+    for i in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "turbocharger_fault",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "boost_pressure_psi": v["boost_pressure_psi"] + random.randint(-1, 1),
+                "fault_codes": v["fault_codes"],
+                "exhaust_smoke_color": v["exhaust_smoke_color"],
+                "air_filter_condition": random.choice(["clean", "dirty", "unknown"]),
+                "intercooler_hoses_intact": random.choice([True, False, None]),
+                "coolant_temp_c": random.randint(80, 95),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Turbocharger fault scenario — mining/heavy machinery",
+            },
+        })
+    return tickets
+
+
+# ---------------------------------------------------------------------------
+# Scenario 4: Coolant Leak
+# ---------------------------------------------------------------------------
+
+def gen_coolant_leak_tickets(n: int = 10) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Coolant puddle under engine after overnight parking. No warning lights yet.",
+            "fault_codes": [],
+            "coolant_level": "slightly_low",
+            "leak_visible": True,
+            "leak_location": "water_pump_seal",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Coolant temperature rising after 30 min operation. Green fluid dripping from hose connection.",
+            "fault_codes": ["146", "195"],
+            "coolant_level": "low",
+            "leak_visible": True,
+            "leak_location": "upper_radiator_hose",
+            "expected_risk": "high",
+        },
+        {
+            "issue_text": "Coolant level warning. No visible external leak found. Slight sweet smell from engine.",
+            "fault_codes": ["196", "2375"],
+            "coolant_level": "critically_low",
+            "leak_visible": False,
+            "leak_location": "internal_suspected",
+            "expected_risk": "high",
+        },
+    ]
+    for i in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "coolant_leak",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "coolant_level": v["coolant_level"],
+                "fault_codes": v["fault_codes"],
+                "leak_visible": v["leak_visible"],
+                "leak_location": v["leak_location"],
+                "coolant_color": random.choice(["green", "orange", "unknown"]),
+                "coolant_temp_c": random.randint(85, 105),
+                "oil_on_coolant": random.choice([True, False]),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Coolant leak scenario — agricultural / field site",
+            },
+        })
+    return tickets
+
+
+# ---------------------------------------------------------------------------
+# Scenario 5: Electrical / Battery / Charging Fault
+# ---------------------------------------------------------------------------
+
+def gen_electrical_tickets(n: int = 10) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Battery warning light on. Alternator noise. Electrical accessories flickering.",
+            "fault_codes": ["227"],
+            "battery_voltage_v": round(random.uniform(11.2, 12.4), 1),
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Engine cranks slowly and stalled twice. Battery appears to be draining overnight.",
+            "fault_codes": [],
+            "battery_voltage_v": round(random.uniform(10.8, 11.5), 1),
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "ECM fault light ON. Multiple fault codes appearing simultaneously. Engine running erratically.",
+            "fault_codes": ["111", "227"],
+            "battery_voltage_v": round(random.uniform(10.5, 11.8), 1),
+            "expected_risk": "high",
+        },
+    ]
+    for i in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "electrical_fault",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "battery_voltage_v": v["battery_voltage_v"],
+                "fault_codes": v["fault_codes"],
+                "alternator_charging": random.choice([True, False, "unknown"]),
+                "last_battery_replacement_years": random.randint(2, 6),
+                "wiring_visible_damage": random.choice([True, False]),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Electrical / battery charging fault scenario",
+            },
+        })
+    return tickets
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def generate_all() -> list:
+    all_tickets = (
+        gen_overheating_tickets(12)
+        + gen_oil_pressure_tickets(10)
+        + gen_turbocharger_tickets(10)
+        + gen_coolant_leak_tickets(10)
+        + gen_electrical_tickets(10)
+    )
+    random.shuffle(all_tickets)
+    return all_tickets
+
+
+if __name__ == "__main__":
+    tickets = generate_all()
+    out_path = Path(__file__).parent / "synthetic_tickets.json"
+    out_path.write_text(
+        json.dumps(
+            {
+                "generated_at": datetime.utcnow().isoformat() + "Z",
+                "total_tickets": len(tickets),
+                "scenarios": [
+                    "engine_overheating",
+                    "low_oil_pressure",
+                    "turbocharger_fault",
+                    "coolant_leak",
+                    "electrical_fault",
+                ],
+                "data_provenance": (
+                    "Entirely synthetic data generated by generate_synthetic.py. "
+                    "Fault codes sourced from public Cummins ISX documentation. "
+                    "No real vehicles, customers, or Cummins systems were used."
+                ),
+                "model_license": "Mistral 7B — Apache 2.0 (commercial use permitted)",
+                "tickets": tickets,
+            },
+            indent=2,
+        )
+    )
+    print(f"Generated {len(tickets)} synthetic tickets -> {out_path}")

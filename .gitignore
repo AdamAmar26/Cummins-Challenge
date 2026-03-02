@@ -1,4 +1,38 @@
-/backend
+# Python venv
+/xtern-agents/venv/
+venv/
+
+# SQLite databases
+*.sqlite3
+
+# Environment files with secrets
+.env
+*.env
+
+# Byte-compiled Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Node modules & build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+node_modules/
+dist/
+
+# Docs (binary)
 /First meeting Xtern.docx
-/frontend
 /Xtern Challenge - Service Engineering Reboot.docx
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+*.swp
+
+# Logs
+*.log
