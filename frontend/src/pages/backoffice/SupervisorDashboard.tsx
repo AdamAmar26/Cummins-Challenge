@@ -225,20 +225,25 @@ export default function SupervisorDashboard() {
     return ticketFreshness(b) - ticketFreshness(a)
   })[0]
 
-  const escalationTrend = overview?.escalations.map((p) => p.value) ?? []
-  const resolvedTrend = overview?.resolved_tickets.map((p) => p.value) ?? []
-  const confidenceTrend = overview?.confidence_pct.map((p) => p.value) ?? []
-  const approvalTrend = approvalSla?.points.map((p) => p.avg_minutes) ?? []
-  const avgApprovalMinutes = approvalSla?.points.length
-    ? Math.round(approvalSla.points.reduce((sum, p) => sum + p.avg_minutes, 0) / approvalSla.points.length)
+  const escalationTrend = overview?.escalations?.map((p) => p.value) ?? []
+  const resolvedTrend = overview?.resolved_tickets?.map((p) => p.value) ?? []
+  const confidenceTrend = overview?.confidence_pct?.map((p) => p.value) ?? []
+  const approvalTrend = approvalSla?.points?.map((p) => p.avg_minutes) ?? []
+  const avgApprovalMinutes = approvalSla?.points?.length
+    ? Math.round(
+        (approvalSla.points ?? []).reduce((sum, p) => sum + p.avg_minutes, 0) / approvalSla.points.length,
+      )
     : 0
 
   const riskDist = overview?.risk_distribution ?? []
-  const reasonCodes = (hotspots?.top_reason_codes.length
-    ? hotspots.top_reason_codes
-    : (overview?.reason_code_frequency ?? [])).slice(0, 6)
-  const locations = hotspots?.top_locations.slice(0, 4) ?? []
-  const agentRows = agentPerf?.agents.length ? agentPerf.agents : (overview?.agent_performance ?? [])
+  const reasonCodes = (
+    (hotspots?.top_reason_codes && hotspots.top_reason_codes.length > 0
+      ? hotspots.top_reason_codes
+      : overview?.reason_code_frequency ?? []) ?? []
+  ).slice(0, 6)
+  const locations = hotspots?.top_locations?.slice(0, 4) ?? []
+  const agentRows =
+    agentPerf?.agents && agentPerf.agents.length > 0 ? agentPerf.agents : overview?.agent_performance ?? []
   const workflowModes = overview?.workflow_mode_stats ?? []
   const totalModeRuns = workflowModes.reduce((sum, row) => sum + row.runs, 0)
 

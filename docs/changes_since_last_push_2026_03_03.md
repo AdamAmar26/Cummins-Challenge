@@ -54,8 +54,9 @@ This document records everything merged after the previous pushed baseline commi
 6. Updated API and websocket clients plus shared types for `WORKFLOW_EVENT` support.
 7. Added tests for live theater rendering, field live strip behavior, and dashboard integrations.
 
-## Fix in Follow-up Commit
+## Fixes in Follow-up Commits
 - Resolved a JSX wrapper merge artifact in `SupervisorDashboard.tsx` introduced during conflict resolution.
+- Hardened `SupervisorDashboard` analytics panels to tolerate empty/missing arrays from `/analytics/*` and `/approval/sla` endpoints so that a fresh instance (no tickets yet) or partially disabled analytics does not crash the supervisor view. The dashboard now renders empty-state cards instead of throwing `Cannot read properties of undefined (reading 'map')`.
 
 ## Verification Notes
 - Branch is currently synced: `main == origin/main == b2188ecd`.

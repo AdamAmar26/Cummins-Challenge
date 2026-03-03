@@ -37,6 +37,9 @@
   - Added detailed release notes: `docs/upgrade_notes_2026_03_03.md`.
   - Updated `README.md` with latest-upgrade summary and expanded API reference.
 
+- **Bugfixes**
+  - Fixed a crash in `SupervisorDashboard` when analytics endpoints returned no data (e.g. fresh database or partially disabled analytics). All trend and hotspot panels now safely handle missing arrays and default to empty visual states instead of throwing `Cannot read properties of undefined (reading 'map')`.
+
 ## 2026-03-03 — Full-stack implementation & local dev hardening
 
 - **Frontend implemented (React PWA)**
