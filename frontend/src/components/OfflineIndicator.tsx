@@ -15,8 +15,10 @@ export function OfflineIndicator() {
           ? `Back online — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued for sync`
           : `Offline — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued locally`
       }
-      className={`fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 py-2 text-sm font-medium ${
-        isOnline ? 'bg-amber-500 text-white' : 'bg-red-600 text-white'
+      className={`fixed left-3 right-3 top-3 z-50 flex items-center justify-between rounded-2xl border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur ${
+        isOnline
+          ? 'border-amber-200 bg-amber-50/95 text-amber-900'
+          : 'border-rose-300 bg-rose-50/95 text-rose-900'
       }`}
     >
       <div className="flex items-center gap-2">
@@ -30,7 +32,7 @@ export function OfflineIndicator() {
           onClick={sync}
           disabled={syncing}
           aria-label={syncing ? 'Syncing in progress' : 'Sync queued actions now'}
-          className="flex items-center gap-1 rounded bg-white/20 px-2 py-1 text-xs hover:bg-white/30 disabled:opacity-60"
+          className="flex items-center gap-1 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-xs hover:bg-white disabled:opacity-60"
         >
           <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} aria-hidden="true" />
           {syncing ? 'Syncing…' : 'Sync now'}

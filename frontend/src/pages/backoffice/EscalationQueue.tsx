@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { fetchPendingApprovals, submitApproval } from '../../services/api'
 import { RiskBadge } from '../../components/RiskBadge'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
-import type { PendingApproval, ApprovalAction } from '../../types'
+import type { PendingApprovalView, ApprovalAction } from '../../types'
 
 interface ApprovalState {
   [logId: number]: {
@@ -19,7 +19,7 @@ interface ApprovalState {
 export default function EscalationQueue() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const [items, setItems] = useState<PendingApproval[]>([])
+  const [items, setItems] = useState<PendingApprovalView[]>([])
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [approvalState, setApprovalState] = useState<ApprovalState>({})
   const [loading, setLoading] = useState(true)
@@ -96,18 +96,18 @@ export default function EscalationQueue() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center gap-4 shadow-md">
-        <button onClick={() => navigate('/supervisor')} className="text-blue-200 hover:text-white">
+    <div className="app-shell">
+      <header className="page-header gap-4 px-6">
+        <button onClick={() => navigate('/supervisor')} className="text-slate-200 hover:text-white">
           <ChevronLeft size={24} />
         </button>
         <div>
-          <p className="text-xs text-blue-200">Back-Office</p>
+          <p className="text-xs text-slate-200">Back-Office</p>
           <h1 className="text-xl font-bold">Escalation Queue</h1>
         </div>
       </header>
 
-      <div className="max-w-3xl mx-auto px-4 py-6 space-y-4">
+      <div className="content-reveal max-w-3xl mx-auto px-4 py-6 space-y-4">
         {loading && (
           <div className="text-center text-gray-400 text-sm py-10">Loading escalations…</div>
         )}
@@ -124,15 +124,9 @@ export default function EscalationQueue() {
           const logId = item.log.id
           const state = approvalState[logId] ?? { action: null, notes: '', submitting: false, done: false }
           const isExpanded = expanded.has(logId)
-          let triage: {
-            risk_level?: string
-            confidence?: number
-            suspected_root_causes?: string[]
-            recommended_next_steps?: string[]
-            safety_notes?: string[]
-          } | null = null
-
-          try { triage = JSON.parse(item.log.output_json) } catch {}
+          const triage = item.triage ?? null
+          const escalation = item.escalation ?? null
+          const evidence = item.evidence ?? null
 
           // Try to get evidence from decision logs
           const ticket = item.ticket
@@ -181,21 +175,16 @@ export default function EscalationQueue() {
                   <div>
                     <p className="text-xs text-gray-500 mb-2">Escalation Reasons</p>
                     <div className="flex flex-wrap gap-1">
-                      {item.log.confidence != null && (
+                      {triage?.confidence != null && (
                         <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-full">
-                          Confidence: {Math.round(item.log.confidence * 100)}%
+                          Confidence: {Math.round(triage.confidence * 100)}%
                         </span>
                       )}
-                      {(() => {
-                        try {
-                          const output = JSON.parse(item.log.output_json)
-                          return (output.reason_codes ?? []).map((code: string) => (
-                            <span key={code} className="bg-red-100 text-red-800 text-xs px-2 py-0.5 rounded-full font-mono">
-                              {code}
-                            </span>
-                          ))
-                        } catch { return null }
-                      })()}
+                      {(escalation?.reason_codes ?? []).map((code) => (
+                        <span key={code} className="bg-red-100 text-red-800 text-xs px-2 py-0.5 rounded-full font-mono">
+                          {code}
+                        </span>
+                      ))}
                     </div>
                   </div>
 
@@ -235,6 +224,20 @@ export default function EscalationQueue() {
                         </div>
                       )}
                     </>
+                  )}
+
+                  {/* Evidence agent output */}
+                  {evidence && evidence.missing_evidence.length > 0 && (
+                    <div>
+                      <p className="text-xs text-gray-500 mb-2">Evidence Still Needed</p>
+                      <div className="flex flex-wrap gap-1">
+                        {evidence.missing_evidence.map((name) => (
+                          <span key={name} className="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full">
+                            {name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                   {/* Evidence collected */}

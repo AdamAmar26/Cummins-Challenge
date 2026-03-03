@@ -77,27 +77,27 @@ export default function AuditLog() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-100">
-      <header className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center justify-between shadow-md">
+    <div className="app-shell">
+      <header className="page-header px-6">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/supervisor')} className="text-blue-200 hover:text-white">
+          <button onClick={() => navigate('/supervisor')} className="text-slate-200 hover:text-white">
             <ChevronLeft size={24} />
           </button>
           <div>
-            <p className="text-xs text-blue-200">Back-Office</p>
+            <p className="text-xs text-slate-200">Back-Office</p>
             <h1 className="text-xl font-bold">Audit Log</h1>
           </div>
         </div>
         <button
           onClick={exportCSV}
-          className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-2 rounded-lg text-sm transition"
+          className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm transition hover:bg-white/20"
         >
           <Download size={16} />
           Export CSV
         </button>
       </header>
 
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-4">
+      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 space-y-4">
         {/* Filters */}
         <div className="bg-white rounded-xl border p-4 shadow-sm">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

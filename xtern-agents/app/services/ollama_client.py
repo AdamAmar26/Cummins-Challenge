@@ -1,4 +1,5 @@
 import os
+import time
 import requests
 from dotenv import load_dotenv
 
@@ -52,3 +53,37 @@ def generate(
         return data.get("response", "").strip()
     except Exception as exc:
         raise OllamaError(f"Ollama call failed: {exc}") from exc
+
+
+def is_ollama_ready(timeout: int = 5) -> bool:
+    """Best-effort readiness probe for local Ollama daemon."""
+    try:
+        r = requests.get(f"{OLLAMA_BASE_URL}/api/tags", timeout=timeout)
+        r.raise_for_status()
+        return True
+    except Exception:
+        return False
+
+
+def warmup_ollama(timeout: int = 45) -> tuple[bool, int]:
+    """
+    Warm up model execution path. Returns (ollama_ok, warmup_ms).
+    This is intentionally tolerant for demo environments.
+    """
+    start = time.perf_counter()
+    ok = False
+    try:
+        _ = generate(
+            prompt="Return a compact JSON object with field ok=true.",
+            format_schema={"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]},
+            temperature=0.0,
+            num_predict=32,
+        )
+        ok = True
+    except Exception:
+        ok = False
+    elapsed = int((time.perf_counter() - start) * 1000)
+    # If generate failed quickly, still report readiness probe result.
+    if not ok:
+        ok = is_ollama_ready(timeout=max(1, min(timeout, 10)))
+    return ok, elapsed

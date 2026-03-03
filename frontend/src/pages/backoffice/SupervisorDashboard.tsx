@@ -2,28 +2,50 @@ import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ListChecks, FileText, LogOut,
-  Bell, TrendingUp, AlertTriangle, CheckCircle,
+  Bell, TrendingUp, AlertTriangle, CheckCircle, Clock3,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
-import { fetchKPIs, fetchPendingApprovals } from '../../services/api'
-import type { KPIs, PendingApproval, WsMessage, WsEscalationMsg } from '../../types'
+import { fetchKPIs, fetchPendingApprovals, fetchTickets } from '../../services/api'
+import type { KPIs, PendingApprovalView, ServiceTicket, TicketStatus, WsMessage, WsEscalationMsg } from '../../types'
 import { RiskBadge } from '../../components/RiskBadge'
-import { ConfidenceMeter } from '../../components/ConfidenceMeter'
+import { StatusBadge } from '../../components/StatusBadge'
+
+const LIFECYCLE_STAGES: Array<{ status: TicketStatus; label: string; help: string }> = [
+  { status: 'DRAFT', label: 'Filed', help: 'Ticket submitted by field tech' },
+  { status: 'COLLECTING_EVIDENCE', label: 'Collecting Evidence', help: 'More diagnostics requested' },
+  { status: 'TRIAGING', label: 'AI Triaging', help: 'Agents are analyzing evidence' },
+  { status: 'PENDING_APPROVAL', label: 'Pending Approval', help: 'Supervisor decision required' },
+  { status: 'APPROVED', label: 'Approved', help: 'Supervisor approved repair plan' },
+  { status: 'IN_PROGRESS', label: 'In Progress', help: 'Field team executing repair' },
+  { status: 'RESOLVED', label: 'Resolved', help: 'Ticket closed after fix verification' },
+]
+
+function ticketFreshness(ticket: ServiceTicket): number {
+  return new Date(ticket.updated_at ?? ticket.created_at).getTime()
+}
 
 export default function SupervisorDashboard() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [kpis, setKpis] = useState<KPIs | null>(null)
-  const [pending, setPending] = useState<PendingApproval[]>([])
+  const [pending, setPending] = useState<PendingApprovalView[]>([])
+  const [tickets, setTickets] = useState<ServiceTicket[]>([])
   const [newAlerts, setNewAlerts] = useState<WsEscalationMsg[]>([])
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
+    setLoading(true)
     try {
-      const [k, p] = await Promise.all([fetchKPIs(), fetchPendingApprovals()])
-      setKpis(k)
-      setPending(p)
+      const [kRes, pRes, tRes] = await Promise.allSettled([
+        fetchKPIs(),
+        fetchPendingApprovals(),
+        fetchTickets({ limit: 200 }),
+      ])
+
+      if (kRes.status === 'fulfilled') setKpis(kRes.value)
+      if (pRes.status === 'fulfilled') setPending(pRes.value)
+      if (tRes.status === 'fulfilled') setTickets(tRes.value)
     } catch {}
     setLoading(false)
   }, [])
@@ -34,8 +56,10 @@ export default function SupervisorDashboard() {
     if (msg.type === 'ESCALATION_REQUIRED') {
       const esc = msg as WsEscalationMsg
       setNewAlerts((prev) => [esc, ...prev].slice(0, 10))
-      load()
+      void load()
+      return
     }
+    if (msg.type === 'APPROVAL_UPDATE') void load()
   })
 
   const kpiCards = kpis
@@ -79,12 +103,24 @@ export default function SupervisorDashboard() {
       ]
     : []
 
+  const ticketsByStatus = tickets.reduce<Record<string, ServiceTicket[]>>((acc, ticket) => {
+    if (!acc[ticket.status]) acc[ticket.status] = []
+    acc[ticket.status].push(ticket)
+    return acc
+  }, {})
+
+  const activeTickets = tickets
+    .filter((ticket) => ticket.status !== 'RESOLVED')
+    .sort((a, b) => ticketFreshness(b) - ticketFreshness(a))
+
+  const inProgressCount = ticketsByStatus.IN_PROGRESS?.length ?? 0
+
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="app-shell">
       {/* Header */}
-      <header className="bg-[#1e3a5f] text-white px-6 py-4 flex items-center justify-between shadow-md">
+      <header className="page-header px-6">
         <div>
-          <p className="text-xs text-blue-200">Supervisor Dashboard</p>
+          <p className="text-xs text-slate-200">Supervisor Dashboard</p>
           <h1 className="text-xl font-bold">{user?.name}</h1>
         </div>
         <div className="flex items-center gap-4">
@@ -101,14 +137,14 @@ export default function SupervisorDashboard() {
           )}
           <button
             onClick={() => { logout(); navigate('/login') }}
-            className="text-blue-200 hover:text-white"
+            className="text-slate-200 hover:text-white"
           >
             <LogOut size={20} />
           </button>
         </div>
       </header>
 
-      <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 space-y-6">
         {/* Live escalation alerts */}
         {newAlerts.length > 0 && (
           <div className="rounded-xl border-2 border-red-400 bg-red-50 p-4 space-y-2">
@@ -161,6 +197,107 @@ export default function SupervisorDashboard() {
           </div>
         )}
 
+        {/* Lifecycle pipeline */}
+        <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+          <div className="flex items-center justify-between p-4 border-b">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-800">Ticket Lifecycle</h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Filed → AI triage → Supervisor approval (if needed) → Approved → In Progress → Resolved
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-gray-600">
+              {activeTickets.length} active / {tickets.length} total
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-2 p-4">
+            {LIFECYCLE_STAGES.map((stage) => {
+              const count = ticketsByStatus[stage.status]?.length ?? 0
+              const isAttention = stage.status === 'PENDING_APPROVAL' && count > 0
+              const isLive = stage.status === 'IN_PROGRESS' && count > 0
+              return (
+                <div
+                  key={stage.status}
+                  className={`rounded-xl border p-3 transition ${
+                    isAttention
+                      ? 'border-amber-300 bg-amber-50'
+                      : isLive
+                      ? 'border-cyan-300 bg-cyan-50'
+                      : 'border-gray-200 bg-gray-50/70'
+                  }`}
+                >
+                  <p className="text-[11px] uppercase tracking-wide text-gray-500">{stage.label}</p>
+                  <p className="text-2xl font-bold text-gray-800 mt-1">{count}</p>
+                  <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">{stage.help}</p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Active queue */}
+        <div className="bg-white rounded-xl border shadow-sm">
+          <div className="flex items-center justify-between p-4 border-b">
+            <h2 className="text-sm font-semibold text-gray-800">
+              Active Ticket Flow ({activeTickets.length})
+            </h2>
+            <span className="text-xs font-semibold px-2 py-1 rounded-full bg-cyan-50 text-cyan-700 border border-cyan-200">
+              {inProgressCount} in progress
+            </span>
+          </div>
+          {activeTickets.length === 0 ? (
+            <div className="p-8 text-center text-gray-400 text-sm">
+              <CheckCircle size={32} className="mx-auto text-green-300 mb-2" />
+              No active tickets right now
+            </div>
+          ) : (
+            <div className="divide-y">
+              {activeTickets.slice(0, 8).map((ticket) => (
+                <div key={ticket.ticket_id} className="p-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-mono text-gray-400 truncate">{ticket.ticket_id}</p>
+                    <p className="text-sm text-gray-800 line-clamp-2 mt-1">{ticket.issue_text}</p>
+                    <p className="text-xs text-gray-500 mt-2 flex items-center gap-1">
+                      <Clock3 size={12} />
+                      {ticket.updated_at ? 'Updated' : 'Created'}{' '}
+                      {new Date(ticket.updated_at ?? ticket.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="flex-shrink-0 flex flex-col items-end gap-2">
+                    <StatusBadge status={ticket.status} />
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        ticket.priority === 'high'
+                          ? 'bg-red-100 text-red-700'
+                          : ticket.priority === 'medium'
+                          ? 'bg-amber-100 text-amber-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {ticket.priority.toUpperCase()}
+                    </span>
+                    {ticket.status === 'PENDING_APPROVAL' ? (
+                      <button
+                        onClick={() => navigate('/supervisor/escalations')}
+                        className="text-xs text-amber-700 hover:text-amber-900 underline"
+                      >
+                        Review now
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => navigate('/supervisor/audit')}
+                        className="text-xs text-blue-600 hover:text-blue-800 underline"
+                      >
+                        View audit
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
         {/* Pending approvals preview */}
         <div className="bg-white rounded-xl border shadow-sm">
           <div className="flex items-center justify-between p-4 border-b">
@@ -182,8 +319,7 @@ export default function SupervisorDashboard() {
           ) : (
             <div className="divide-y">
               {pending.slice(0, 5).map((item) => {
-                let triage = null
-                try { triage = JSON.parse(item.log.output_json) } catch {}
+                const triage = item.triage ?? null
                 return (
                   <div key={item.log.id} className="p-4 flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">

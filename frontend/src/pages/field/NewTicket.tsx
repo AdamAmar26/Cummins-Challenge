@@ -203,16 +203,16 @@ export default function NewTicket() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell">
       <header className="page-header">
-        <button onClick={() => navigate('/field')} className="text-blue-200 hover:text-white">
+        <button onClick={() => navigate('/field')} className="text-slate-200 hover:text-white">
           <ChevronLeft size={24} />
         </button>
         <h1 className="text-lg font-bold">New Service Ticket</h1>
         <div className="w-6" />
       </header>
 
-      <form onSubmit={handleSubmit} className="max-w-lg mx-auto px-4 py-6 space-y-5">
+      <form onSubmit={handleSubmit} className="content-reveal max-w-lg mx-auto px-4 py-6 space-y-5">
         {!isOnline && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
             ⚡ Offline mode — ticket will be synced when connectivity returns

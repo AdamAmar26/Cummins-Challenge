@@ -39,19 +39,19 @@ export default function EscalationWait() {
   const triage = result?.triage
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell">
       <header className="page-header">
-        <button onClick={() => navigate('/field')} className="text-blue-200 hover:text-white">
+        <button onClick={() => navigate('/field')} className="text-slate-200 hover:text-white">
           <ChevronLeft size={24} />
         </button>
         <div className="text-center">
-          <p className="text-xs text-blue-200">Escalation</p>
+          <p className="text-xs text-slate-200">Escalation</p>
           <h1 className="text-sm font-bold font-mono">{ticketId}</h1>
         </div>
         <div className="w-6" />
       </header>
 
-      <main className="max-w-lg mx-auto px-4 py-6 space-y-5">
+      <main className="content-reveal max-w-lg mx-auto px-4 py-6 space-y-5">
         {!approvalMsg ? (
           /* Waiting state */
           <>

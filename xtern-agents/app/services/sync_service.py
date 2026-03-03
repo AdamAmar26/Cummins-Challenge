@@ -20,6 +20,29 @@ from app.db.models import ServiceTicket
 from app.schemas.approval import OfflineMutation
 
 
+def _parse_client_timestamp(value: str | None, fallback: datetime) -> datetime:
+    try:
+        parsed = datetime.fromisoformat(value or "")
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed
+    except (ValueError, TypeError):
+        return fallback
+
+
+def _server_timestamp(ticket: ServiceTicket, fallback: datetime) -> datetime:
+    ts = ticket.updated_at or ticket.created_at or fallback
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return ts
+
+
+def _is_client_newer(mutation: OfflineMutation, ticket: ServiceTicket, fallback_now: datetime) -> bool:
+    client_ts = _parse_client_timestamp(mutation.client_timestamp, fallback_now)
+    server_ts = _server_timestamp(ticket, fallback_now)
+    return client_ts > server_ts
+
+
 def reconcile_mutations(
     db: Session,
     mutations: List[OfflineMutation],
@@ -142,20 +165,29 @@ def _process_mutation(
         ).first()
 
         if existing:
-            if payload.get("evidence") is not None:
-                existing.evidence_json = json.dumps(payload["evidence"])
-            if payload.get("status"):
-                existing.status = payload["status"]
-            existing.updated_at = now
-            existing.synced_at = now
-            db.commit()
-            results.append(
-                {
-                    "local_id": mutation.local_id,
-                    "status": "updated",
-                    "ticket_id": ticket_id,
-                }
-            )
+            if _is_client_newer(mutation, existing, now):
+                if payload.get("evidence") is not None:
+                    existing.evidence_json = json.dumps(payload["evidence"])
+                if payload.get("status"):
+                    existing.status = payload["status"]
+                existing.updated_at = now
+                existing.synced_at = now
+                db.commit()
+                results.append(
+                    {
+                        "local_id": mutation.local_id,
+                        "status": "updated",
+                        "ticket_id": ticket_id,
+                    }
+                )
+            else:
+                conflicts.append(
+                    {
+                        "local_id": mutation.local_id,
+                        "reason": "SERVER_NEWER",
+                        "ticket_id": ticket_id,
+                    }
+                )
         else:
             conflicts.append(
                 {
@@ -173,22 +205,31 @@ def _process_mutation(
         ).first()
 
         if existing:
-            try:
-                current = json.loads(existing.evidence_json or "{}")
-            except json.JSONDecodeError:
-                current = {}
-            current.update(payload.get("evidence", {}))
-            existing.evidence_json = json.dumps(current)
-            existing.updated_at = now
-            existing.synced_at = now
-            db.commit()
-            results.append(
-                {
-                    "local_id": mutation.local_id,
-                    "status": "evidence_merged",
-                    "ticket_id": ticket_id,
-                }
-            )
+            if _is_client_newer(mutation, existing, now):
+                try:
+                    current = json.loads(existing.evidence_json or "{}")
+                except json.JSONDecodeError:
+                    current = {}
+                current.update(payload.get("evidence", {}))
+                existing.evidence_json = json.dumps(current)
+                existing.updated_at = now
+                existing.synced_at = now
+                db.commit()
+                results.append(
+                    {
+                        "local_id": mutation.local_id,
+                        "status": "evidence_merged",
+                        "ticket_id": ticket_id,
+                    }
+                )
+            else:
+                conflicts.append(
+                    {
+                        "local_id": mutation.local_id,
+                        "reason": "SERVER_NEWER",
+                        "ticket_id": ticket_id,
+                    }
+                )
         else:
             conflicts.append(
                 {

@@ -1,6 +1,6 @@
 // ---- Shared domain types ----
 
-export type RiskLevel = 'low' | 'medium' | 'high'
+export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown'
 export type TicketStatus =
   | 'DRAFT'
   | 'COLLECTING_EVIDENCE'
@@ -114,6 +114,44 @@ export interface TicketDetail {
 export interface PendingApproval {
   log: DecisionLog
   ticket: ServiceTicket | null
+}
+
+export interface SourceLogIds {
+  knowledge?: number | null
+  evidence?: number | null
+  triage?: number | null
+  escalation?: number | null
+}
+
+export interface WorkflowAgentOutputs {
+  knowledge?: KnowledgeAgentOutput | null
+  evidence?: EvidenceOutput | null
+  triage?: TriageOutput | null
+  escalation?: EscalationOutput | null
+}
+
+export interface PendingApprovalView extends PendingApproval {
+  knowledge?: KnowledgeAgentOutput | null
+  evidence?: EvidenceOutput | null
+  triage?: TriageOutput | null
+  escalation?: EscalationOutput | null
+  source_log_ids?: SourceLogIds
+}
+
+export interface ApprovalSummary {
+  total: number
+  latest_action?: ApprovalAction | null
+  latest_supervisor?: string | null
+  latest_at?: string | null
+}
+
+export interface WorkflowLatestView {
+  ticket: ServiceTicket
+  outputs: WorkflowAgentOutputs
+  source_log_ids: SourceLogIds
+  last_decision_timestamp?: string | null
+  approvals_summary: ApprovalSummary
+  approvals: ApprovalRecord[]
 }
 
 export interface KPIs {

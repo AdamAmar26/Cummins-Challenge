@@ -115,11 +115,11 @@ export default function FieldDashboard() {
   const pending = tickets.filter((t) => t.status === 'PENDING_APPROVAL')
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="app-shell">
       {/* Header */}
       <header className="page-header">
         <div>
-          <p className="text-xs text-blue-200">Field Tech</p>
+          <p className="text-xs text-slate-200">Field Tech</p>
           <h1 className="text-lg font-bold">{user?.name}</h1>
         </div>
         <div className="flex items-center gap-3">
@@ -127,14 +127,14 @@ export default function FieldDashboard() {
           <button
             onClick={() => { logout(); navigate('/login') }}
             aria-label="Log out"
-            className="text-blue-200 hover:text-white transition"
+            className="text-slate-200 hover:text-white transition"
           >
             <LogOut size={18} aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      <main className="max-w-lg mx-auto px-4 py-6 space-y-5">
+      <main className="content-reveal max-w-lg mx-auto px-4 py-6 space-y-5">
         {offlineOnly && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
             Offline mode — showing locally saved tickets. Changes will sync when connectivity is restored.

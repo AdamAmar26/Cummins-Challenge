@@ -18,21 +18,20 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0f172a] flex flex-col items-center justify-center p-6">
-      <div className="w-full max-w-sm">
-        {/* Logo / Brand */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 mb-4">
-            <Wrench size={32} className="text-white" />
+    <div className="app-shell flex items-center justify-center p-6">
+      <div className="w-full max-w-sm content-reveal">
+        <div className="mb-8 text-center">
+          <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-200/80 bg-white/90 text-slate-700 shadow-[0_16px_28px_-20px_rgba(15,23,42,0.65)]">
+            <Wrench size={30} />
           </div>
-          <h1 className="text-2xl font-bold text-white">CumminsTech AI</h1>
-          <p className="text-gray-400 text-sm mt-1">
-            AI-assisted field service workflow
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+            Cummins Field Intelligence
           </p>
+          <h1 className="display-heading mt-2 text-3xl text-slate-800">Control Center</h1>
+          <p className="mt-1 text-sm text-slate-500">AI-assisted field service workflow</p>
         </div>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 shadow-xl space-y-5">
+        <form onSubmit={handleSubmit} className="card space-y-5 p-6">
           <div>
             <label className="label">Your Name</label>
             <input
@@ -51,10 +50,10 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => setRole('tech')}
-                className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition ${
+                className={`flex flex-col items-center gap-2 rounded-xl border p-4 transition ${
                   role === 'tech'
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                    ? 'border-slate-600 bg-slate-50 text-slate-800'
+                    : 'border-slate-200 text-slate-500 hover:border-slate-300'
                 }`}
               >
                 <Wrench size={24} />
@@ -63,10 +62,10 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => setRole('supervisor')}
-                className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition ${
+                className={`flex flex-col items-center gap-2 rounded-xl border p-4 transition ${
                   role === 'supervisor'
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-gray-200 text-gray-500 hover:border-gray-300'
+                    ? 'border-slate-600 bg-slate-50 text-slate-800'
+                    : 'border-slate-200 text-slate-500 hover:border-slate-300'
                 }`}
               >
                 <ShieldCheck size={24} />
@@ -80,7 +79,7 @@ export default function Login() {
           </button>
         </form>
 
-        <p className="text-center text-gray-600 text-xs mt-4">
+        <p className="mt-4 text-center text-xs text-slate-500">
           Demo only — no real Cummins systems connected
         </p>
       </div>

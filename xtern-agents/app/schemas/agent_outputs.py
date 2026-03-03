@@ -59,3 +59,4 @@ class WorkflowRunOutput(BaseModel):
     escalation: EscalationOutput
     status: str
     next_action: str
+    source_mode: str = Field("llm", description="llm | fallback")

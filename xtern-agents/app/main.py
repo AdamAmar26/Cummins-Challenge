@@ -3,6 +3,7 @@ import csv
 import functools
 import io
 import json
+import os
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -11,7 +12,9 @@ from typing import Optional
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy import desc, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.agents.escalation_agent import make_llm_unavailable_escalation, run_escalation_agent
@@ -20,18 +23,77 @@ from app.agents.knowledge_agent import get_knowledge_base_stats, run_knowledge_a
 from app.agents.triage_agent import LLMUnavailableError, run_triage_agent
 from app.db.database import SessionLocal
 from app.db.init_db import init_db
-from app.db.models import ApprovalRecord, DecisionLog, ServiceTicket
-from app.schemas.agent_outputs import WorkflowRunOutput
+from app.db.models import ApprovalRecord, DecisionLog, ServiceTicket, WorkflowEvent
+from app.schemas.agent_outputs import (
+    EscalationOutput,
+    EvidenceOutput,
+    KnowledgeAgentOutput,
+    TriageOutput,
+    WorkflowRunOutput,
+)
+from app.schemas.analytics import (
+    AgentPerformanceResponse,
+    AnalyticsOverviewResponse,
+    ApprovalSlaResponse,
+    EscalationHotspotsResponse,
+)
 from app.schemas.approval import (
     ApprovalRequest,
     ReconcileRequest,
     TicketCreate,
     TicketUpdate,
 )
+from app.schemas.demo_mode import DemoFallbackStatus, DemoFallbackToggleResponse
+from app.schemas.events import WorkflowEventView, WorkflowStatusResponse, WorkflowTimelineResponse
+from app.schemas.health import HealthDetailedResponse, WarmupResponse
+from app.schemas.intel import PendingApprovalIntelView
+from app.schemas.story import TicketStoryResponse
 from app.schemas.ticket import Ticket
+from app.schemas.views import (
+    ApprovalSummary,
+    PendingApprovalView,
+    SourceLogIds,
+    WorkflowAgentOutputs,
+    WorkflowLatestView,
+)
+from app.services.analytics_service import (
+    build_agent_performance,
+    build_approval_sla,
+    build_escalation_hotspots,
+    build_overview,
+)
+from app.services.event_service import (
+    emit_workflow_event,
+    get_workflow_events,
+    get_workflow_status,
+    latest_workflow_id_for_ticket,
+    recent_workflow_completion_metrics,
+)
+from app.services.fallback_workflow import build_fallback_evidence, build_fallback_triage
 from app.services.logger import log_decision
+from app.services.ollama_client import is_ollama_ready, warmup_ollama
+from app.services.priority_service import compute_pending_intel
+from app.services.story_service import build_ticket_story
 from app.services.sync_service import reconcile_mutations
 from app.services.ws_manager import ws_manager
+
+
+AGENT_TO_OUTPUT_KEY = {
+    "KnowledgeAgent": "knowledge",
+    "EvidenceAgent": "evidence",
+    "TriageAgent": "triage",
+    "EscalationAgent": "escalation",
+}
+
+OUTPUT_KEY_TO_MODEL: dict[str, type[BaseModel]] = {
+    "knowledge": KnowledgeAgentOutput,
+    "evidence": EvidenceOutput,
+    "triage": TriageOutput,
+    "escalation": EscalationOutput,
+}
+
+FALLBACK_MODE_ENABLED = os.getenv("DEMO_FALLBACK_MODE", "false").lower() == "true"
+
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -62,6 +124,124 @@ def _row_to_dict(row) -> dict:
     return {c.name: getattr(row, c.name) for c in row.__table__.columns}
 
 
+def _safe_parse_json(raw: str | None):
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+
+
+def _parse_model_output(raw: str | None, model_cls: type[BaseModel]):
+    data = _safe_parse_json(raw)
+    if data is None:
+        return None
+    try:
+        return model_cls.model_validate(data)
+    except Exception:
+        # Defensive: malformed historical log payloads should not break view endpoints
+        return None
+
+
+def _latest_agent_logs_for_tickets(db: Session, ticket_ids: list[str]) -> dict[str, dict[str, DecisionLog]]:
+    if not ticket_ids:
+        return {}
+
+    logs = (
+        db.query(DecisionLog)
+        .filter(DecisionLog.ticket_id.in_(ticket_ids))
+        .filter(DecisionLog.agent_name.in_(tuple(AGENT_TO_OUTPUT_KEY.keys())))
+        .order_by(desc(DecisionLog.timestamp), desc(DecisionLog.id))
+        .all()
+    )
+
+    latest_by_ticket: dict[str, dict[str, DecisionLog]] = {}
+    for log in logs:
+        per_ticket = latest_by_ticket.setdefault(log.ticket_id, {})
+        if log.agent_name not in per_ticket:
+            per_ticket[log.agent_name] = log
+    return latest_by_ticket
+
+
+def _build_outputs_and_source_ids(latest_logs: dict[str, DecisionLog]) -> tuple[WorkflowAgentOutputs, SourceLogIds]:
+    outputs = WorkflowAgentOutputs()
+    source_ids = SourceLogIds()
+
+    for agent_name, output_key in AGENT_TO_OUTPUT_KEY.items():
+        log = latest_logs.get(agent_name)
+        if log is None:
+            continue
+
+        setattr(source_ids, output_key, log.id)
+        parsed_output = _parse_model_output(log.output_json, OUTPUT_KEY_TO_MODEL[output_key])
+        setattr(outputs, output_key, parsed_output)
+
+    return outputs, source_ids
+
+
+def _build_approval_summary(approvals: list[ApprovalRecord]) -> ApprovalSummary:
+    if not approvals:
+        return ApprovalSummary(total=0)
+    latest = approvals[0]
+    return ApprovalSummary(
+        total=len(approvals),
+        latest_action=latest.action,
+        latest_supervisor=latest.supervisor_name,
+        latest_at=latest.created_at,
+    )
+
+
+def _as_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _build_pending_approval_views(db: Session) -> list[PendingApprovalView]:
+    pending_logs = (
+        db.query(DecisionLog)
+        .filter(DecisionLog.status == "pending_approval")
+        .order_by(desc(DecisionLog.timestamp))
+        .all()
+    )
+    if not pending_logs:
+        return []
+
+    ticket_ids = [log.ticket_id for log in pending_logs if log.ticket_id]
+    tickets_by_id = {
+        t.ticket_id: t
+        for t in db.query(ServiceTicket)
+        .filter(ServiceTicket.ticket_id.in_(ticket_ids))
+        .all()
+    }
+
+    latest_by_ticket = _latest_agent_logs_for_tickets(db, ticket_ids)
+    response: list[PendingApprovalView] = []
+    for log in pending_logs:
+        outputs, source_ids = _build_outputs_and_source_ids(
+            latest_by_ticket.get(log.ticket_id, {})
+        )
+        response.append(
+            PendingApprovalView(
+                log=_row_to_dict(log),
+                ticket=_row_to_dict(tickets_by_id[log.ticket_id]) if log.ticket_id in tickets_by_id else None,
+                knowledge=outputs.knowledge,
+                evidence=outputs.evidence,
+                triage=outputs.triage,
+                escalation=outputs.escalation,
+                source_log_ids=source_ids,
+            )
+        )
+    return response
+
+
+def _duration_ms(start: datetime, end: datetime) -> int:
+    return max(0, int((end - start).total_seconds() * 1000))
+
+
 # ---------------------------------------------------------------------------
 # Health
 # ---------------------------------------------------------------------------
@@ -73,6 +253,65 @@ def health():
         "version": "0.2.0",
         "connected_ws_clients": ws_manager.connected_count,
     }
+
+
+@app.get("/health/detailed", response_model=HealthDetailedResponse)
+def health_detailed(db: Session = Depends(get_db)):
+    db_ok = True
+    try:
+        db.query(ServiceTicket).limit(1).all()
+    except Exception:
+        db_ok = False
+
+    kb_stats = get_knowledge_base_stats()
+    kb_loaded = bool(kb_stats.get("loaded", False))
+    ollama_ok = is_ollama_ready()
+    last_workflow_at, avg_duration = recent_workflow_completion_metrics(db, limit=10)
+
+    return HealthDetailedResponse(
+        status="ok" if db_ok else "degraded",
+        version="0.2.0",
+        db_ok=db_ok,
+        ollama_ok=ollama_ok,
+        kb_loaded=kb_loaded,
+        ws_connected_clients=ws_manager.connected_count,
+        last_workflow_at=last_workflow_at,
+        avg_workflow_duration_ms_10=avg_duration,
+        fallback_mode_enabled=FALLBACK_MODE_ENABLED,
+    )
+
+
+@app.post("/admin/warmup", response_model=WarmupResponse)
+def admin_warmup():
+    kb_stats = get_knowledge_base_stats()
+    kb_loaded = bool(kb_stats.get("loaded", False))
+    ollama_ok, warmup_ms = warmup_ollama()
+    return WarmupResponse(
+        status="ok" if kb_loaded and (ollama_ok or FALLBACK_MODE_ENABLED) else "degraded",
+        fallback_mode_enabled=FALLBACK_MODE_ENABLED,
+        ollama_ok=ollama_ok,
+        kb_loaded=kb_loaded,
+        warmup_ms=warmup_ms,
+    )
+
+
+@app.get("/demo/fallback/status", response_model=DemoFallbackStatus)
+def fallback_status():
+    return DemoFallbackStatus(fallback_mode_enabled=FALLBACK_MODE_ENABLED)
+
+
+@app.post("/demo/fallback/enable", response_model=DemoFallbackToggleResponse)
+def fallback_enable():
+    global FALLBACK_MODE_ENABLED
+    FALLBACK_MODE_ENABLED = True
+    return DemoFallbackToggleResponse(status="ok", fallback_mode_enabled=FALLBACK_MODE_ENABLED)
+
+
+@app.post("/demo/fallback/disable", response_model=DemoFallbackToggleResponse)
+def fallback_disable():
+    global FALLBACK_MODE_ENABLED
+    FALLBACK_MODE_ENABLED = False
+    return DemoFallbackToggleResponse(status="ok", fallback_mode_enabled=FALLBACK_MODE_ENABLED)
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +345,10 @@ def list_tickets(
     limit: int = Query(50, le=200),
     db: Session = Depends(get_db),
 ):
-    query = db.query(ServiceTicket).order_by(desc(ServiceTicket.created_at))
+    query = db.query(ServiceTicket).order_by(
+        desc(func.coalesce(ServiceTicket.updated_at, ServiceTicket.created_at)),
+        desc(ServiceTicket.created_at),
+    )
     if status:
         query = query.filter(ServiceTicket.status == status)
     if priority:
@@ -128,7 +370,17 @@ def create_ticket(ticket: TicketCreate, db: Session = Depends(get_db)):
         offline_created=ticket.offline_created,
     )
     db.add(db_ticket)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "TICKET_ID_EXISTS",
+                "ticket_id": db_ticket.ticket_id,
+            },
+        ) from None
     db.refresh(db_ticket)
     return _row_to_dict(db_ticket)
 
@@ -145,6 +397,90 @@ def get_ticket(ticket_id: str, db: Session = Depends(get_db)):
         "decision_logs": [_row_to_dict(l) for l in logs],
         "approvals": [_row_to_dict(a) for a in approvals],
     }
+
+
+@app.get("/tickets/{ticket_id}/workflow/latest", response_model=WorkflowLatestView)
+def get_ticket_workflow_latest(ticket_id: str, db: Session = Depends(get_db)):
+    ticket = db.query(ServiceTicket).filter(ServiceTicket.ticket_id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    latest_by_ticket = _latest_agent_logs_for_tickets(db, [ticket_id])
+    outputs, source_ids = _build_outputs_and_source_ids(latest_by_ticket.get(ticket_id, {}))
+
+    latest_decision = (
+        db.query(DecisionLog)
+        .filter(DecisionLog.ticket_id == ticket_id)
+        .order_by(desc(DecisionLog.timestamp), desc(DecisionLog.id))
+        .first()
+    )
+    approvals = (
+        db.query(ApprovalRecord)
+        .filter(ApprovalRecord.ticket_id == ticket_id)
+        .order_by(desc(ApprovalRecord.created_at), desc(ApprovalRecord.id))
+        .all()
+    )
+
+    return WorkflowLatestView(
+        ticket=_row_to_dict(ticket),
+        outputs=outputs,
+        source_log_ids=source_ids,
+        last_decision_timestamp=latest_decision.timestamp if latest_decision else None,
+        approvals_summary=_build_approval_summary(approvals),
+        approvals=[_row_to_dict(a) for a in approvals],
+    )
+
+
+@app.get("/workflows/{workflow_id}/events", response_model=list[WorkflowEventView])
+def workflow_events(workflow_id: str, db: Session = Depends(get_db)):
+    events = get_workflow_events(db, workflow_id)
+    if not events:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return events
+
+
+@app.get("/tickets/{ticket_id}/workflow/timeline", response_model=WorkflowTimelineResponse)
+def ticket_workflow_timeline(ticket_id: str, db: Session = Depends(get_db)):
+    workflow_id = latest_workflow_id_for_ticket(db, ticket_id)
+    if not workflow_id:
+        raise HTTPException(status_code=404, detail="Workflow timeline not found")
+    events = get_workflow_events(db, workflow_id)
+    return WorkflowTimelineResponse(workflow_id=workflow_id, ticket_id=ticket_id, events=events)
+
+
+@app.get("/workflows/{workflow_id}/status", response_model=WorkflowStatusResponse)
+def workflow_status(workflow_id: str, db: Session = Depends(get_db)):
+    status = get_workflow_status(db, workflow_id)
+    if status is None:
+        raise HTTPException(status_code=404, detail="Workflow not found")
+    return status
+
+
+@app.get("/tickets/{ticket_id}/story", response_model=TicketStoryResponse)
+def ticket_story(ticket_id: str, db: Session = Depends(get_db)):
+    ticket = db.query(ServiceTicket).filter(ServiceTicket.ticket_id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    latest_by_ticket = _latest_agent_logs_for_tickets(db, [ticket_id])
+    outputs, _ = _build_outputs_and_source_ids(latest_by_ticket.get(ticket_id, {}))
+    approvals = (
+        db.query(ApprovalRecord)
+        .filter(ApprovalRecord.ticket_id == ticket_id)
+        .order_by(desc(ApprovalRecord.created_at), desc(ApprovalRecord.id))
+        .all()
+    )
+
+    return build_ticket_story(
+        ticket_id=ticket.ticket_id,
+        workflow_id=ticket.workflow_id,
+        issue_text=ticket.issue_text,
+        ticket_status=ticket.status,
+        triage=outputs.triage,
+        evidence=outputs.evidence,
+        escalation=outputs.escalation,
+        approvals=[_row_to_dict(a) for a in approvals],
+    )
 
 
 @app.patch("/tickets/{ticket_id}")
@@ -170,33 +506,22 @@ def update_ticket(ticket_id: str, update: TicketUpdate, db: Session = Depends(ge
 # Approval
 # ---------------------------------------------------------------------------
 
-@app.get("/approval/pending")
+@app.get("/approval/pending", response_model=list[PendingApprovalView])
 def get_pending_approvals(db: Session = Depends(get_db)):
-    pending_logs = (
-        db.query(DecisionLog)
-        .filter(DecisionLog.status == "pending_approval")
-        .order_by(desc(DecisionLog.timestamp))
-        .all()
-    )
-    if not pending_logs:
-        return []
+    return _build_pending_approval_views(db)
 
-    # Single join query instead of N+1 individual ticket lookups
-    ticket_ids = [log.ticket_id for log in pending_logs if log.ticket_id]
-    tickets_by_id = {
-        t.ticket_id: t
-        for t in db.query(ServiceTicket)
-        .filter(ServiceTicket.ticket_id.in_(ticket_ids))
-        .all()
-    }
 
-    return [
-        {
-            "log": _row_to_dict(log),
-            "ticket": _row_to_dict(tickets_by_id[log.ticket_id]) if log.ticket_id in tickets_by_id else None,
-        }
-        for log in pending_logs
-    ]
+@app.get("/approval/pending/intel", response_model=list[PendingApprovalIntelView])
+def get_pending_approvals_intel(
+    limit: int = Query(50, ge=1, le=200),
+    sort: str = Query("priority_score"),
+    db: Session = Depends(get_db),
+):
+    items = _build_pending_approval_views(db)
+    intel_items = [compute_pending_intel(item) for item in items]
+    if sort == "priority_score":
+        intel_items.sort(key=lambda i: (i.priority_score, i.age_minutes), reverse=True)
+    return intel_items[:limit]
 
 
 @app.post("/approval/{log_id}")
@@ -352,6 +677,40 @@ def get_kpis(db: Session = Depends(get_db)):
     }
 
 
+@app.get("/analytics/overview", response_model=AnalyticsOverviewResponse)
+def analytics_overview(
+    window: str = Query("24h", pattern="^(24h|7d|30d)$"),
+    bucket: str = Query("hour", pattern="^(hour|day)$"),
+    db: Session = Depends(get_db),
+):
+    return build_overview(db, window=window, bucket=bucket)
+
+
+@app.get("/analytics/escalation-hotspots", response_model=EscalationHotspotsResponse)
+def analytics_escalation_hotspots(
+    window: str = Query("7d", pattern="^(24h|7d|30d)$"),
+    db: Session = Depends(get_db),
+):
+    return build_escalation_hotspots(db, window=window)
+
+
+@app.get("/analytics/agent-performance", response_model=AgentPerformanceResponse)
+def analytics_agent_performance(
+    window: str = Query("24h", pattern="^(24h|7d|30d)$"),
+    db: Session = Depends(get_db),
+):
+    return build_agent_performance(db, window=window)
+
+
+@app.get("/analytics/approval-sla", response_model=ApprovalSlaResponse)
+def analytics_approval_sla(
+    window: str = Query("24h", pattern="^(24h|7d|30d)$"),
+    bucket: str = Query("hour", pattern="^(hour|day)$"),
+    db: Session = Depends(get_db),
+):
+    return build_approval_sla(db, window=window, bucket=bucket)
+
+
 # ---------------------------------------------------------------------------
 # Offline Reconciliation
 # ---------------------------------------------------------------------------
@@ -368,7 +727,6 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
     """
     result = reconcile_mutations(db, request.mutations, request.device_id)
 
-    # Trigger AI workflow for newly synced tickets
     workflow_results: dict[str, dict] = {}
     for ticket_id in result.get("new_ticket_ids", []):
         db_ticket = (
@@ -378,24 +736,46 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
         )
         if not db_ticket:
             continue
-        try:
-            from app.schemas.ticket import Ticket as TicketSchema
 
-            synthetic_ticket = TicketSchema(
+        workflow_started = datetime.now(timezone.utc)
+        source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
+        emit_workflow_event(
+            db,
+            workflow_id=db_ticket.workflow_id,
+            ticket_id=ticket_id,
+            event_type="WORKFLOW_STARTED",
+            stage="workflow",
+            started_at=workflow_started,
+            payload={"source_mode": source_mode, "offline_synced": True},
+        )
+
+        try:
+            synthetic_ticket = Ticket(
                 ticket_id=db_ticket.ticket_id,
                 workflow_id=db_ticket.workflow_id,
                 issue_text=db_ticket.issue_text,
                 evidence=json.loads(db_ticket.evidence_json or "{}"),
                 location_context=db_ticket.location_context or "",
             )
-            # Reuse the workflow logic inline (avoids HTTP round-trip)
+
             fault_codes_in_evidence = []
             if isinstance(synthetic_ticket.evidence, dict):
                 raw_codes = synthetic_ticket.evidence.get("fault_codes", [])
                 if isinstance(raw_codes, list):
                     fault_codes_in_evidence = [str(c) for c in raw_codes]
 
+            k_start = datetime.now(timezone.utc)
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_STARTED",
+                stage="knowledge",
+                agent_name="KnowledgeAgent",
+                started_at=k_start,
+            )
             knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+            k_end = datetime.now(timezone.utc)
             log_decision(
                 db=db,
                 workflow_id=db_ticket.workflow_id,
@@ -404,17 +784,43 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 input_obj={"fault_codes": fault_codes_in_evidence},
                 output_obj=knowledge_out.model_dump(),
             )
-
-            sync_loop = asyncio.get_running_loop()
-            evidence_out = await sync_loop.run_in_executor(
-                None,
-                functools.partial(
-                    run_evidence_agent,
-                    synthetic_ticket.issue_text,
-                    synthetic_ticket.evidence,
-                    synthetic_ticket.location_context or "",
-                ),
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_COMPLETED",
+                stage="knowledge",
+                agent_name="KnowledgeAgent",
+                started_at=k_start,
+                ended_at=k_end,
+                duration_ms=_duration_ms(k_start, k_end),
+                payload={"source_mode": source_mode},
             )
+
+            e_start = datetime.now(timezone.utc)
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_STARTED",
+                stage="evidence",
+                agent_name="EvidenceAgent",
+                started_at=e_start,
+            )
+            if FALLBACK_MODE_ENABLED:
+                evidence_out = build_fallback_evidence(synthetic_ticket)
+            else:
+                sync_loop = asyncio.get_running_loop()
+                evidence_out = await sync_loop.run_in_executor(
+                    None,
+                    functools.partial(
+                        run_evidence_agent,
+                        synthetic_ticket.issue_text,
+                        synthetic_ticket.evidence,
+                        synthetic_ticket.location_context or "",
+                    ),
+                )
+            e_end = datetime.now(timezone.utc)
             log_decision(
                 db=db,
                 workflow_id=db_ticket.workflow_id,
@@ -423,24 +829,63 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 input_obj=synthetic_ticket.model_dump(),
                 output_obj=evidence_out.model_dump(),
             )
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_COMPLETED",
+                stage="evidence",
+                agent_name="EvidenceAgent",
+                started_at=e_start,
+                ended_at=e_end,
+                duration_ms=_duration_ms(e_start, e_end),
+                payload={"source_mode": source_mode},
+            )
 
-            try:
-                triage_out = await sync_loop.run_in_executor(
-                    None,
-                    functools.partial(
-                        run_triage_agent,
-                        synthetic_ticket.issue_text,
-                        synthetic_ticket.evidence,
-                        synthetic_ticket.location_context or "",
-                        knowledge_context=knowledge_out.context_block,
-                    ),
-                )
-                llm_failed = False
-            except LLMUnavailableError:
-                llm_failed = True
-                triage_out = None  # type: ignore[assignment]
+            t_start = datetime.now(timezone.utc)
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_STARTED",
+                stage="triage",
+                agent_name="TriageAgent",
+                started_at=t_start,
+            )
+            llm_failed = False
+            if FALLBACK_MODE_ENABLED:
+                triage_out = build_fallback_triage(synthetic_ticket, knowledge_out, evidence_out)
+            else:
+                try:
+                    sync_loop = asyncio.get_running_loop()
+                    triage_out = await sync_loop.run_in_executor(
+                        None,
+                        functools.partial(
+                            run_triage_agent,
+                            synthetic_ticket.issue_text,
+                            synthetic_ticket.evidence,
+                            synthetic_ticket.location_context or "",
+                            knowledge_context=knowledge_out.context_block,
+                        ),
+                    )
+                except LLMUnavailableError:
+                    llm_failed = True
+                    triage_out = None  # type: ignore[assignment]
 
             if llm_failed:
+                t_fail = datetime.now(timezone.utc)
+                emit_workflow_event(
+                    db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    event_type="AGENT_FAILED",
+                    stage="triage",
+                    agent_name="TriageAgent",
+                    started_at=t_start,
+                    ended_at=t_fail,
+                    duration_ms=_duration_ms(t_start, t_fail),
+                    payload={"error": "LLM_UNAVAILABLE"},
+                )
                 esc = make_llm_unavailable_escalation()
                 esc_log = log_decision(
                     db=db,
@@ -452,6 +897,18 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     confidence=0.0,
                     escalation_required=True,
                     status="pending_approval",
+                )
+                emit_workflow_event(
+                    db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    event_type="ESCALATION_RAISED",
+                    stage="escalation",
+                    agent_name="EscalationAgent",
+                    confidence=0.0,
+                    risk_level="unknown",
+                    reason_codes=["LLM_UNAVAILABLE"],
+                    payload={"log_id": esc_log.id, "offline_synced": True},
                 )
                 db_ticket.status = "PENDING_APPROVAL"
                 db.commit()
@@ -465,12 +922,29 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     "reason_codes": ["LLM_UNAVAILABLE"],
                     "issue_text": db_ticket.issue_text,
                     "location": db_ticket.location_context,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                     "offline_synced": True,
                 })
-                workflow_results[ticket_id] = {"status": "PENDING_APPROVAL", "reason": "LLM_UNAVAILABLE"}
+                ended = datetime.now(timezone.utc)
+                emit_workflow_event(
+                    db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    event_type="WORKFLOW_COMPLETED",
+                    stage="workflow",
+                    started_at=workflow_started,
+                    ended_at=ended,
+                    duration_ms=_duration_ms(workflow_started, ended),
+                    payload={"status": "PENDING_APPROVAL", "source_mode": "llm", "reason": "LLM_UNAVAILABLE"},
+                )
+                workflow_results[ticket_id] = {
+                    "status": "PENDING_APPROVAL",
+                    "reason": "LLM_UNAVAILABLE",
+                    "source_mode": "llm",
+                }
                 continue
 
+            t_end = datetime.now(timezone.utc)
             log_decision(
                 db=db,
                 workflow_id=db_ticket.workflow_id,
@@ -479,6 +953,20 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 input_obj=synthetic_ticket.model_dump(),
                 output_obj=triage_out.model_dump(),
                 confidence=triage_out.confidence,
+            )
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_COMPLETED",
+                stage="triage",
+                agent_name="TriageAgent",
+                started_at=t_start,
+                ended_at=t_end,
+                duration_ms=_duration_ms(t_start, t_end),
+                confidence=triage_out.confidence,
+                risk_level=triage_out.risk_level,
+                payload={"source_mode": source_mode},
             )
 
             esc = run_escalation_agent(triage_out)
@@ -495,6 +983,18 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
             )
 
             if esc.escalation_required:
+                emit_workflow_event(
+                    db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    event_type="ESCALATION_RAISED",
+                    stage="escalation",
+                    agent_name="EscalationAgent",
+                    confidence=triage_out.confidence,
+                    risk_level=triage_out.risk_level,
+                    reason_codes=esc.reason_codes,
+                    payload={"log_id": esc_log.id, "offline_synced": True},
+                )
                 db_ticket.status = "PENDING_APPROVAL"
                 db.commit()
                 await ws_manager.broadcast_to_role("supervisor", {
@@ -507,24 +1007,51 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     "reason_codes": esc.reason_codes,
                     "issue_text": db_ticket.issue_text,
                     "location": db_ticket.location_context,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                     "offline_synced": True,
                 })
-                workflow_results[ticket_id] = {
-                    "status": "PENDING_APPROVAL",
-                    "risk_level": triage_out.risk_level,
-                    "confidence": round(triage_out.confidence * 100, 1),
-                }
+                workflow_status = "PENDING_APPROVAL"
             else:
                 db_ticket.status = "IN_PROGRESS"
                 db.commit()
-                workflow_results[ticket_id] = {
-                    "status": "IN_PROGRESS",
-                    "risk_level": triage_out.risk_level,
-                    "confidence": round(triage_out.confidence * 100, 1),
-                }
+                workflow_status = "IN_PROGRESS"
+
+            ended = datetime.now(timezone.utc)
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="WORKFLOW_COMPLETED",
+                stage="workflow",
+                started_at=workflow_started,
+                ended_at=ended,
+                duration_ms=_duration_ms(workflow_started, ended),
+                confidence=triage_out.confidence,
+                risk_level=triage_out.risk_level,
+                reason_codes=esc.reason_codes,
+                payload={"status": workflow_status, "source_mode": source_mode},
+            )
+            workflow_results[ticket_id] = {
+                "status": workflow_status,
+                "risk_level": triage_out.risk_level,
+                "confidence": round(triage_out.confidence * 100, 1),
+                "source_mode": source_mode,
+            }
 
         except Exception as exc:
+            failed_at = datetime.now(timezone.utc)
+            emit_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="AGENT_FAILED",
+                stage="workflow",
+                agent_name=None,
+                started_at=workflow_started,
+                ended_at=failed_at,
+                duration_ms=_duration_ms(workflow_started, failed_at),
+                payload={"error": str(exc)},
+            )
             workflow_results[ticket_id] = {"status": "WORKFLOW_ERROR", "error": str(exc)}
 
     result["workflow_results"] = workflow_results
@@ -601,6 +1128,18 @@ def escalate(ticket: Ticket, db: Session = Depends(get_db)):
 
 @app.post("/workflow/run", response_model=WorkflowRunOutput)
 async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
+    workflow_started = datetime.now(timezone.utc)
+    source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="WORKFLOW_STARTED",
+        stage="workflow",
+        started_at=workflow_started,
+        payload={"source_mode": source_mode, "offline_synced": False},
+    )
+
     # Upsert service ticket record
     db_ticket = (
         db.query(ServiceTicket)
@@ -623,7 +1162,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         db.add(db_ticket)
         db.commit()
 
-    # 0) Knowledge Agent (RAG — fault code retrieval, no LLM)
+    # 0) Knowledge Agent
     fault_codes_in_evidence = []
     if isinstance(ticket.evidence, dict):
         raw_codes = ticket.evidence.get("fault_codes", [])
@@ -632,7 +1171,18 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         elif isinstance(raw_codes, str) and raw_codes:
             fault_codes_in_evidence = [c.strip() for c in raw_codes.split(",") if c.strip()]
 
+    k_start = datetime.now(timezone.utc)
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_STARTED",
+        stage="knowledge",
+        agent_name="KnowledgeAgent",
+        started_at=k_start,
+    )
     knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+    k_end = datetime.now(timezone.utc)
     log_decision(
         db=db,
         workflow_id=ticket.workflow_id,
@@ -641,18 +1191,44 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         input_obj={"fault_codes": fault_codes_in_evidence},
         output_obj=knowledge_out.model_dump(),
     )
-
-    # 1) Evidence Agent — run in thread pool so async event loop is not blocked
-    loop = asyncio.get_running_loop()
-    evidence_out = await loop.run_in_executor(
-        None,
-        functools.partial(
-            run_evidence_agent,
-            ticket.issue_text,
-            ticket.evidence,
-            ticket.location_context or "",
-        ),
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_COMPLETED",
+        stage="knowledge",
+        agent_name="KnowledgeAgent",
+        started_at=k_start,
+        ended_at=k_end,
+        duration_ms=_duration_ms(k_start, k_end),
+        payload={"source_mode": source_mode},
     )
+
+    # 1) Evidence Agent
+    e_start = datetime.now(timezone.utc)
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_STARTED",
+        stage="evidence",
+        agent_name="EvidenceAgent",
+        started_at=e_start,
+    )
+    if FALLBACK_MODE_ENABLED:
+        evidence_out = build_fallback_evidence(ticket)
+    else:
+        loop = asyncio.get_running_loop()
+        evidence_out = await loop.run_in_executor(
+            None,
+            functools.partial(
+                run_evidence_agent,
+                ticket.issue_text,
+                ticket.evidence,
+                ticket.location_context or "",
+            ),
+        )
+    e_end = datetime.now(timezone.utc)
     log_decision(
         db=db,
         workflow_id=ticket.workflow_id,
@@ -661,27 +1237,64 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         input_obj=ticket.model_dump(),
         output_obj=evidence_out.model_dump(),
     )
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_COMPLETED",
+        stage="evidence",
+        agent_name="EvidenceAgent",
+        started_at=e_start,
+        ended_at=e_end,
+        duration_ms=_duration_ms(e_start, e_end),
+        payload={"source_mode": source_mode},
+    )
 
-    # 2) Triage Agent (receives knowledge context from Knowledge Agent)
-    # Also run in executor to avoid blocking the event loop
-    try:
-        triage_out = await loop.run_in_executor(
-            None,
-            functools.partial(
-                run_triage_agent,
-                ticket.issue_text,
-                ticket.evidence,
-                ticket.location_context or "",
-                knowledge_context=knowledge_out.context_block,
-            ),
-        )
-        llm_failed = False
-    except LLMUnavailableError:
-        # Governance: LLM failure → escalate with LLM_UNAVAILABLE (governance_safety.md)
-        llm_failed = True
-        triage_out = None  # type: ignore[assignment]
+    # 2) Triage Agent
+    t_start = datetime.now(timezone.utc)
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_STARTED",
+        stage="triage",
+        agent_name="TriageAgent",
+        started_at=t_start,
+    )
+    llm_failed = False
+    if FALLBACK_MODE_ENABLED:
+        triage_out = build_fallback_triage(ticket, knowledge_out, evidence_out)
+    else:
+        try:
+            loop = asyncio.get_running_loop()
+            triage_out = await loop.run_in_executor(
+                None,
+                functools.partial(
+                    run_triage_agent,
+                    ticket.issue_text,
+                    ticket.evidence,
+                    ticket.location_context or "",
+                    knowledge_context=knowledge_out.context_block,
+                ),
+            )
+        except LLMUnavailableError:
+            llm_failed = True
+            triage_out = None  # type: ignore[assignment]
 
     if llm_failed:
+        t_fail = datetime.now(timezone.utc)
+        emit_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="AGENT_FAILED",
+            stage="triage",
+            agent_name="TriageAgent",
+            started_at=t_start,
+            ended_at=t_fail,
+            duration_ms=_duration_ms(t_start, t_fail),
+            payload={"error": "LLM_UNAVAILABLE"},
+        )
         esc = make_llm_unavailable_escalation()
         esc_log = log_decision(
             db=db,
@@ -693,6 +1306,18 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             confidence=0.0,
             escalation_required=True,
             status="pending_approval",
+        )
+        emit_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="ESCALATION_RAISED",
+            stage="escalation",
+            agent_name="EscalationAgent",
+            confidence=0.0,
+            risk_level="unknown",
+            reason_codes=["LLM_UNAVAILABLE"],
+            payload={"log_id": esc_log.id},
         )
         db_ticket.status = "PENDING_APPROVAL"
         db.commit()
@@ -708,8 +1333,20 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
                 "reason_codes": ["LLM_UNAVAILABLE"],
                 "issue_text": ticket.issue_text,
                 "location": ticket.location_context,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             },
+        )
+        ended = datetime.now(timezone.utc)
+        emit_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="WORKFLOW_COMPLETED",
+            stage="workflow",
+            started_at=workflow_started,
+            ended_at=ended,
+            duration_ms=_duration_ms(workflow_started, ended),
+            payload={"status": "PENDING_APPROVAL", "source_mode": "llm", "reason": "LLM_UNAVAILABLE"},
         )
         raise HTTPException(
             status_code=503,
@@ -721,6 +1358,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             },
         )
 
+    t_end = datetime.now(timezone.utc)
     log_decision(
         db=db,
         workflow_id=ticket.workflow_id,
@@ -729,6 +1367,20 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         input_obj=ticket.model_dump(),
         output_obj=triage_out.model_dump(),
         confidence=triage_out.confidence,
+    )
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="AGENT_COMPLETED",
+        stage="triage",
+        agent_name="TriageAgent",
+        started_at=t_start,
+        ended_at=t_end,
+        duration_ms=_duration_ms(t_start, t_end),
+        confidence=triage_out.confidence,
+        risk_level=triage_out.risk_level,
+        payload={"source_mode": source_mode},
     )
 
     # 3) Escalation Agent
@@ -746,6 +1398,18 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     )
 
     if esc.escalation_required:
+        emit_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="ESCALATION_RAISED",
+            stage="escalation",
+            agent_name="EscalationAgent",
+            confidence=triage_out.confidence,
+            risk_level=triage_out.risk_level,
+            reason_codes=esc.reason_codes,
+            payload={"log_id": esc_log.id},
+        )
         db_ticket.status = "PENDING_APPROVAL"
         db.commit()
 
@@ -761,10 +1425,24 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
                 "reason_codes": esc.reason_codes,
                 "issue_text": ticket.issue_text,
                 "location": ticket.location_context,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             },
         )
-
+        ended = datetime.now(timezone.utc)
+        emit_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="WORKFLOW_COMPLETED",
+            stage="workflow",
+            started_at=workflow_started,
+            ended_at=ended,
+            duration_ms=_duration_ms(workflow_started, ended),
+            confidence=triage_out.confidence,
+            risk_level=triage_out.risk_level,
+            reason_codes=esc.reason_codes,
+            payload={"status": "PENDING_APPROVAL", "source_mode": source_mode},
+        )
         return WorkflowRunOutput(
             knowledge=knowledge_out,
             evidence=evidence_out,
@@ -772,11 +1450,26 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             escalation=esc,
             status="PENDING_APPROVAL",
             next_action="Back-office supervisor review required. Await approval before proceeding.",
+            source_mode=source_mode,
         )
 
     db_ticket.status = "IN_PROGRESS"
     db.commit()
-
+    ended = datetime.now(timezone.utc)
+    emit_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="WORKFLOW_COMPLETED",
+        stage="workflow",
+        started_at=workflow_started,
+        ended_at=ended,
+        duration_ms=_duration_ms(workflow_started, ended),
+        confidence=triage_out.confidence,
+        risk_level=triage_out.risk_level,
+        reason_codes=esc.reason_codes,
+        payload={"status": "READY", "source_mode": source_mode},
+    )
     return WorkflowRunOutput(
         knowledge=knowledge_out,
         evidence=evidence_out,
@@ -784,4 +1477,5 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         escalation=esc,
         status="READY",
         next_action="Proceed with recommended next steps.",
+        source_mode=source_mode,
     )

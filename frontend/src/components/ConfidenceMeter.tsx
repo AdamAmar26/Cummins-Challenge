@@ -6,20 +6,20 @@ interface Props {
 export function ConfidenceMeter({ confidence, showLabel = true }: Props) {
   const pct = Math.round(confidence * 100)
   const color =
-    pct >= 80 ? 'bg-green-500' : pct >= 60 ? 'bg-amber-400' : 'bg-red-500'
+    pct >= 80 ? 'bg-emerald-500' : pct >= 60 ? 'bg-amber-500' : 'bg-rose-500'
   const textColor =
-    pct >= 80 ? 'text-green-700' : pct >= 60 ? 'text-amber-700' : 'text-red-700'
+    pct >= 80 ? 'text-emerald-800' : pct >= 60 ? 'text-amber-800' : 'text-rose-800'
 
   return (
     <div className="w-full">
       {showLabel && (
         <div className="flex items-center justify-between mb-1">
-          <span className="text-xs font-medium text-gray-500">AI Confidence</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.11em] text-slate-500">AI Confidence</span>
           <span className={`text-sm font-bold ${textColor}`}>{pct}%</span>
         </div>
       )}
       <div
-        className="h-3 w-full rounded-full bg-gray-200 overflow-hidden"
+        className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80"
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}
@@ -27,13 +27,13 @@ export function ConfidenceMeter({ confidence, showLabel = true }: Props) {
         aria-label={`AI confidence: ${pct}%`}
       >
         <div
-          className={`h-3 rounded-full transition-all duration-500 ${color}`}
+          className={`h-2.5 rounded-full transition-all duration-500 ${color}`}
           style={{ width: `${pct}%` }}
         />
       </div>
       {pct < 80 && (
-        <p className="mt-1 text-xs text-red-600 font-medium">
-          ⚠ Below 80% threshold — supervisor approval required
+        <p className="mt-1 text-xs font-medium text-rose-700">
+          Below 80% threshold: supervisor approval required
         </p>
       )}
     </div>

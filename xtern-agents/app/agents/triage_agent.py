@@ -38,12 +38,15 @@ RISK LEVEL RULES (apply ALL that match, take the highest):
 - Single moderate code (146, 195) → MEDIUM
 - Sensor wiring fault only → LOW/MEDIUM depending on symptoms
 
-CONFIDENCE RULES:
-- Start at 0.85
-- Subtract 0.15 for each missing critical measurement
-- Subtract 0.20 if fault codes suggest sensor fault (not actual component failure)
-- Minimum 0.20 if evidence is very sparse
-- Maximum 1.00
+CONFIDENCE CALIBRATION (CRITICAL):
+- Confidence MUST be evidence-driven, not a default value.
+- Use a wide range (0.20 to 0.95) and avoid repeating the same score across different cases.
+- HIGH confidence (0.80-0.95): multiple independent signals agree (fault codes + measured values + consistent symptoms).
+- MEDIUM confidence (0.55-0.79): partial evidence or plausible alternatives remain.
+- LOW confidence (0.20-0.54): sparse, contradictory, or sensor-only/ambiguous evidence.
+- If only vague issue text is provided with little measurable evidence, keep confidence <= 0.50.
+- If evidence conflicts (for example, severe codes but normal measurements), reduce confidence.
+- Return confidence with up to 2 decimal places.
 
 SAFETY RULES:
 - NEVER recommend engine restart under load without supervisor approval
@@ -73,6 +76,28 @@ Response:
     "Never remove radiator cap on hot engine — steam burn risk",
     "Coolant temp > 104°C can cause cylinder head warping if engine continues running",
     "If coolant loss recurs within 1 hour of refill, cease operation immediately and contact supervisor"
+  ]
+}}
+
+FEW-SHOT EXAMPLE (LOW CONFIDENCE CASE)
+Issue: "Engine feels weak but no dashboard warning"
+Evidence: {{"technician_notes": "power drop on incline"}}
+Response:
+{{
+  "suspected_root_causes": [
+    "Insufficient evidence to isolate subsystem fault",
+    "Possible fuel delivery restriction",
+    "Possible turbo/airflow issue"
+  ],
+  "risk_level": "medium",
+  "recommended_next_steps": [
+    "Capture ECM fault codes and freeze-frame data",
+    "Record boost pressure and intake restriction readings",
+    "Inspect fuel filter condition before further operation"
+  ],
+  "confidence": 0.41,
+  "safety_notes": [
+    "Avoid heavy-load operation until additional evidence is collected"
   ]
 }}
 

@@ -2,8 +2,9 @@ import axios from 'axios'
 import type {
   ServiceTicket,
   TicketDetail,
+  WorkflowLatestView,
   WorkflowResult,
-  PendingApproval,
+  PendingApprovalView,
   ApprovalAction,
   KPIs,
 } from '../types'
@@ -65,13 +66,13 @@ export async function runWorkflow(payload: {
   evidence: Record<string, unknown>
   location_context?: string
 }): Promise<WorkflowResult> {
-  const res = await api.post('/workflow/run', payload)
+  const res = await api.post('/workflow/run', payload, { timeout: 420_000 })
   return res.data
 }
 
 // ---- Approval ----
 
-export async function fetchPendingApprovals(): Promise<PendingApproval[]> {
+export async function fetchPendingApprovals(): Promise<PendingApprovalView[]> {
   const res = await api.get('/approval/pending')
   return res.data
 }
@@ -106,6 +107,11 @@ export async function fetchLogs(params?: {
 
 export async function fetchKPIs(): Promise<KPIs> {
   const res = await api.get('/kpis')
+  return res.data
+}
+
+export async function fetchWorkflowLatest(ticketId: string): Promise<WorkflowLatestView> {
+  const res = await api.get(`/tickets/${ticketId}/workflow/latest`)
   return res.data
 }
 
