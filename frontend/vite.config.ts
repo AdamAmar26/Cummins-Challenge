@@ -35,11 +35,14 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            urlPattern: /^http:\/\/localhost:8000\/api\/.*/i,
+            // Match proxied API calls in dev (via Vite proxy) and direct calls in prod.
+            // The pattern covers /tickets, /approval, /logs, /kpis, /health, /workflow, /agent, /sync, /knowledge
+            urlPattern: /\/(tickets|approval|logs|kpis|health|workflow|agent|sync|knowledge)(\/|$|\?)/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'api-cache',
               expiration: { maxEntries: 100, maxAgeSeconds: 86400 },
+              networkTimeoutSeconds: 10,
             },
           },
         ],

@@ -1,20 +1,23 @@
+import asyncio
 import csv
+import functools
 import io
 import json
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 
-from app.agents.escalation_agent import run_escalation_agent
+from app.agents.escalation_agent import make_llm_unavailable_escalation, run_escalation_agent
 from app.agents.evidence_agent import run_evidence_agent
-from app.agents.triage_agent import run_triage_agent
+from app.agents.knowledge_agent import get_knowledge_base_stats, run_knowledge_agent
+from app.agents.triage_agent import LLMUnavailableError, run_triage_agent
 from app.db.database import SessionLocal
 from app.db.init_db import init_db
 from app.db.models import ApprovalRecord, DecisionLog, ServiceTicket
@@ -157,7 +160,7 @@ def update_ticket(ticket_id: str, update: TicketUpdate, db: Session = Depends(ge
         ticket.assigned_supervisor = update.assigned_supervisor
     if update.priority is not None:
         ticket.priority = update.priority
-    ticket.updated_at = datetime.utcnow()
+    ticket.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(ticket)
     return _row_to_dict(ticket)
@@ -175,20 +178,25 @@ def get_pending_approvals(db: Session = Depends(get_db)):
         .order_by(desc(DecisionLog.timestamp))
         .all()
     )
-    result = []
-    for log in pending_logs:
-        ticket = (
-            db.query(ServiceTicket)
-            .filter(ServiceTicket.ticket_id == log.ticket_id)
-            .first()
-        )
-        result.append(
-            {
-                "log": _row_to_dict(log),
-                "ticket": _row_to_dict(ticket) if ticket else None,
-            }
-        )
-    return result
+    if not pending_logs:
+        return []
+
+    # Single join query instead of N+1 individual ticket lookups
+    ticket_ids = [log.ticket_id for log in pending_logs if log.ticket_id]
+    tickets_by_id = {
+        t.ticket_id: t
+        for t in db.query(ServiceTicket)
+        .filter(ServiceTicket.ticket_id.in_(ticket_ids))
+        .all()
+    }
+
+    return [
+        {
+            "log": _row_to_dict(log),
+            "ticket": _row_to_dict(tickets_by_id[log.ticket_id]) if log.ticket_id in tickets_by_id else None,
+        }
+        for log in pending_logs
+    ]
 
 
 @app.post("/approval/{log_id}")
@@ -224,11 +232,12 @@ async def approve_decision(
         if approval.action == "approved":
             ticket.status = "APPROVED"
         elif approval.action == "denied":
-            ticket.status = "IN_PROGRESS"
+            # Denied: send back to draft so the technician can re-evaluate or escalate manually
+            ticket.status = "DRAFT"
         elif approval.action == "info_requested":
             ticket.status = "COLLECTING_EVIDENCE"
         ticket.assigned_supervisor = approval.supervisor_name
-        ticket.updated_at = datetime.utcnow()
+        ticket.updated_at = datetime.now(timezone.utc)
 
     db.commit()
 
@@ -240,7 +249,7 @@ async def approve_decision(
             "action": approval.action,
             "supervisor": approval.supervisor_name,
             "notes": approval.notes,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         },
     )
 
@@ -348,13 +357,196 @@ def get_kpis(db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @app.post("/sync/reconcile")
-def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
-    return reconcile_mutations(db, request.mutations, request.device_id)
+async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
+    """
+    Reconcile offline mutations from a field device.
+
+    After reconciliation, newly created tickets are automatically run through
+    the AI workflow (KnowledgeAgent → EvidenceAgent → TriageAgent →
+    EscalationAgent) so that offline-created tickets get full AI analysis
+    as soon as the device reconnects.
+    """
+    result = reconcile_mutations(db, request.mutations, request.device_id)
+
+    # Trigger AI workflow for newly synced tickets
+    workflow_results: dict[str, dict] = {}
+    for ticket_id in result.get("new_ticket_ids", []):
+        db_ticket = (
+            db.query(ServiceTicket)
+            .filter(ServiceTicket.ticket_id == ticket_id)
+            .first()
+        )
+        if not db_ticket:
+            continue
+        try:
+            from app.schemas.ticket import Ticket as TicketSchema
+
+            synthetic_ticket = TicketSchema(
+                ticket_id=db_ticket.ticket_id,
+                workflow_id=db_ticket.workflow_id,
+                issue_text=db_ticket.issue_text,
+                evidence=json.loads(db_ticket.evidence_json or "{}"),
+                location_context=db_ticket.location_context or "",
+            )
+            # Reuse the workflow logic inline (avoids HTTP round-trip)
+            fault_codes_in_evidence = []
+            if isinstance(synthetic_ticket.evidence, dict):
+                raw_codes = synthetic_ticket.evidence.get("fault_codes", [])
+                if isinstance(raw_codes, list):
+                    fault_codes_in_evidence = [str(c) for c in raw_codes]
+
+            knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+            log_decision(
+                db=db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                agent_name="KnowledgeAgent",
+                input_obj={"fault_codes": fault_codes_in_evidence},
+                output_obj=knowledge_out.model_dump(),
+            )
+
+            sync_loop = asyncio.get_running_loop()
+            evidence_out = await sync_loop.run_in_executor(
+                None,
+                functools.partial(
+                    run_evidence_agent,
+                    synthetic_ticket.issue_text,
+                    synthetic_ticket.evidence,
+                    synthetic_ticket.location_context or "",
+                ),
+            )
+            log_decision(
+                db=db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                agent_name="EvidenceAgent",
+                input_obj=synthetic_ticket.model_dump(),
+                output_obj=evidence_out.model_dump(),
+            )
+
+            try:
+                triage_out = await sync_loop.run_in_executor(
+                    None,
+                    functools.partial(
+                        run_triage_agent,
+                        synthetic_ticket.issue_text,
+                        synthetic_ticket.evidence,
+                        synthetic_ticket.location_context or "",
+                        knowledge_context=knowledge_out.context_block,
+                    ),
+                )
+                llm_failed = False
+            except LLMUnavailableError:
+                llm_failed = True
+                triage_out = None  # type: ignore[assignment]
+
+            if llm_failed:
+                esc = make_llm_unavailable_escalation()
+                esc_log = log_decision(
+                    db=db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    agent_name="EscalationAgent",
+                    input_obj={"error": "LLM_UNAVAILABLE"},
+                    output_obj=esc.model_dump(),
+                    confidence=0.0,
+                    escalation_required=True,
+                    status="pending_approval",
+                )
+                db_ticket.status = "PENDING_APPROVAL"
+                db.commit()
+                await ws_manager.broadcast_to_role("supervisor", {
+                    "type": "ESCALATION_REQUIRED",
+                    "ticket_id": ticket_id,
+                    "workflow_id": db_ticket.workflow_id,
+                    "log_id": esc_log.id,
+                    "risk_level": "unknown",
+                    "confidence": 0.0,
+                    "reason_codes": ["LLM_UNAVAILABLE"],
+                    "issue_text": db_ticket.issue_text,
+                    "location": db_ticket.location_context,
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "offline_synced": True,
+                })
+                workflow_results[ticket_id] = {"status": "PENDING_APPROVAL", "reason": "LLM_UNAVAILABLE"}
+                continue
+
+            log_decision(
+                db=db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                agent_name="TriageAgent",
+                input_obj=synthetic_ticket.model_dump(),
+                output_obj=triage_out.model_dump(),
+                confidence=triage_out.confidence,
+            )
+
+            esc = run_escalation_agent(triage_out)
+            esc_log = log_decision(
+                db=db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                agent_name="EscalationAgent",
+                input_obj={"triage": triage_out.model_dump()},
+                output_obj=esc.model_dump(),
+                confidence=triage_out.confidence,
+                escalation_required=esc.escalation_required,
+                status="pending_approval" if esc.escalation_required else "logged",
+            )
+
+            if esc.escalation_required:
+                db_ticket.status = "PENDING_APPROVAL"
+                db.commit()
+                await ws_manager.broadcast_to_role("supervisor", {
+                    "type": "ESCALATION_REQUIRED",
+                    "ticket_id": ticket_id,
+                    "workflow_id": db_ticket.workflow_id,
+                    "log_id": esc_log.id,
+                    "risk_level": triage_out.risk_level,
+                    "confidence": round(triage_out.confidence * 100, 1),
+                    "reason_codes": esc.reason_codes,
+                    "issue_text": db_ticket.issue_text,
+                    "location": db_ticket.location_context,
+                    "timestamp": datetime.utcnow().isoformat(),
+                    "offline_synced": True,
+                })
+                workflow_results[ticket_id] = {
+                    "status": "PENDING_APPROVAL",
+                    "risk_level": triage_out.risk_level,
+                    "confidence": round(triage_out.confidence * 100, 1),
+                }
+            else:
+                db_ticket.status = "IN_PROGRESS"
+                db.commit()
+                workflow_results[ticket_id] = {
+                    "status": "IN_PROGRESS",
+                    "risk_level": triage_out.risk_level,
+                    "confidence": round(triage_out.confidence * 100, 1),
+                }
+
+        except Exception as exc:
+            workflow_results[ticket_id] = {"status": "WORKFLOW_ERROR", "error": str(exc)}
+
+    result["workflow_results"] = workflow_results
+    return result
 
 
 # ---------------------------------------------------------------------------
 # Individual agent endpoints (kept for direct testing / debugging)
 # ---------------------------------------------------------------------------
+
+@app.post("/agent/knowledge")
+def knowledge(fault_codes: list[str] = Body(..., description="List of fault code strings to look up")):
+    """Direct endpoint for the Knowledge Agent (RAG fault code retrieval)."""
+    out = run_knowledge_agent(fault_codes)
+    return out
+
+
+@app.get("/knowledge/stats")
+def knowledge_stats():
+    """Returns statistics about the loaded fault code knowledge base."""
+    return get_knowledge_base_stats()
+
 
 @app.post("/agent/evidence")
 def evidence(ticket: Ticket, db: Session = Depends(get_db)):
@@ -417,7 +609,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     )
     if db_ticket:
         db_ticket.status = "TRIAGING"
-        db_ticket.updated_at = datetime.utcnow()
+        db_ticket.updated_at = datetime.now(timezone.utc)
         db.commit()
     else:
         db_ticket = ServiceTicket(
@@ -431,9 +623,35 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         db.add(db_ticket)
         db.commit()
 
-    # 1) Evidence Agent
-    evidence_out = run_evidence_agent(
-        ticket.issue_text, ticket.evidence, ticket.location_context or ""
+    # 0) Knowledge Agent (RAG — fault code retrieval, no LLM)
+    fault_codes_in_evidence = []
+    if isinstance(ticket.evidence, dict):
+        raw_codes = ticket.evidence.get("fault_codes", [])
+        if isinstance(raw_codes, list):
+            fault_codes_in_evidence = [str(c) for c in raw_codes]
+        elif isinstance(raw_codes, str) and raw_codes:
+            fault_codes_in_evidence = [c.strip() for c in raw_codes.split(",") if c.strip()]
+
+    knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+    log_decision(
+        db=db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        agent_name="KnowledgeAgent",
+        input_obj={"fault_codes": fault_codes_in_evidence},
+        output_obj=knowledge_out.model_dump(),
+    )
+
+    # 1) Evidence Agent — run in thread pool so async event loop is not blocked
+    loop = asyncio.get_running_loop()
+    evidence_out = await loop.run_in_executor(
+        None,
+        functools.partial(
+            run_evidence_agent,
+            ticket.issue_text,
+            ticket.evidence,
+            ticket.location_context or "",
+        ),
     )
     log_decision(
         db=db,
@@ -444,10 +662,65 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         output_obj=evidence_out.model_dump(),
     )
 
-    # 2) Triage Agent
-    triage_out = run_triage_agent(
-        ticket.issue_text, ticket.evidence, ticket.location_context or ""
-    )
+    # 2) Triage Agent (receives knowledge context from Knowledge Agent)
+    # Also run in executor to avoid blocking the event loop
+    try:
+        triage_out = await loop.run_in_executor(
+            None,
+            functools.partial(
+                run_triage_agent,
+                ticket.issue_text,
+                ticket.evidence,
+                ticket.location_context or "",
+                knowledge_context=knowledge_out.context_block,
+            ),
+        )
+        llm_failed = False
+    except LLMUnavailableError:
+        # Governance: LLM failure → escalate with LLM_UNAVAILABLE (governance_safety.md)
+        llm_failed = True
+        triage_out = None  # type: ignore[assignment]
+
+    if llm_failed:
+        esc = make_llm_unavailable_escalation()
+        esc_log = log_decision(
+            db=db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            agent_name="EscalationAgent",
+            input_obj={"error": "LLM_UNAVAILABLE"},
+            output_obj=esc.model_dump(),
+            confidence=0.0,
+            escalation_required=True,
+            status="pending_approval",
+        )
+        db_ticket.status = "PENDING_APPROVAL"
+        db.commit()
+        await ws_manager.broadcast_to_role(
+            "supervisor",
+            {
+                "type": "ESCALATION_REQUIRED",
+                "ticket_id": ticket.ticket_id,
+                "workflow_id": ticket.workflow_id,
+                "log_id": esc_log.id,
+                "risk_level": "unknown",
+                "confidence": 0.0,
+                "reason_codes": ["LLM_UNAVAILABLE"],
+                "issue_text": ticket.issue_text,
+                "location": ticket.location_context,
+                "timestamp": datetime.utcnow().isoformat(),
+            },
+        )
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "LLM_UNAVAILABLE",
+                "message": "AI triage unavailable — ticket escalated to supervisor for manual review.",
+                "ticket_id": ticket.ticket_id,
+                "log_id": esc_log.id,
+            },
+        )
+
     log_decision(
         db=db,
         workflow_id=ticket.workflow_id,
@@ -493,6 +766,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         )
 
         return WorkflowRunOutput(
+            knowledge=knowledge_out,
             evidence=evidence_out,
             triage=triage_out,
             escalation=esc,
@@ -504,6 +778,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     db.commit()
 
     return WorkflowRunOutput(
+        knowledge=knowledge_out,
         evidence=evidence_out,
         triage=triage_out,
         escalation=esc,

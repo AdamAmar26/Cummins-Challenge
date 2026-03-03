@@ -6,6 +6,10 @@
  * /sync/reconcile endpoint and removes successfully processed items.
  */
 
+import { db } from './offlineDb'
+import { api } from './api'
+import type { SyncQueueItem } from '../types'
+
 function uuidv4(): string {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0
@@ -13,9 +17,6 @@ function uuidv4(): string {
     return v.toString(16)
   })
 }
-import { db } from './offlineDb'
-import { api } from './api'
-import type { SyncQueueItem } from '../types'
 
 export async function enqueue(
   operation: SyncQueueItem['operation'],
@@ -54,7 +55,7 @@ export async function flushQueue(deviceId: string = 'web-client'): Promise<{
     const data = result.data
 
     // Remove successfully processed items from the queue
-    const successIds = (data.results as { local_id: string }[])
+    const successIds = ((data.results ?? []) as { local_id: string }[])
       .map((r) => r.local_id)
 
     const toDelete = items

@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Zap, Plus, Trash2 } from 'lucide-react'
-import { v4 as uuidv4 } from 'uuid'
+function uuidv4(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { createTicket, runWorkflow } from '../../services/api'
@@ -140,8 +146,33 @@ export default function NewTicket() {
         })
       }
     } catch (err: unknown) {
+      // Check if the backend returned 503 LLM_UNAVAILABLE.
+      // In that case the ticket IS already on the server (just pending escalation),
+      // so we must NOT create a duplicate in IndexedDB. Navigate to EscalationWait instead.
+      const axiosErr = err as { response?: { status?: number; data?: { error?: string; log_id?: number } } }
+      if (axiosErr?.response?.status === 503 && axiosErr?.response?.data?.error === 'LLM_UNAVAILABLE') {
+        navigate(`/field/ticket/${ticket_id}/wait`, {
+          state: {
+            result: {
+              evidence: null,
+              triage: null,
+              escalation: {
+                escalation_required: true,
+                reason_codes: ['LLM_UNAVAILABLE'],
+                required_role: 'supervisor',
+                approval_required_for_actions: [],
+              },
+              status: 'PENDING_APPROVAL',
+              next_action: 'AI service unavailable — awaiting supervisor manual review.',
+            },
+            ticket_id,
+          },
+        })
+        return
+      }
+
       setError('Failed to submit ticket. Storing offline.')
-      // Fall back to offline
+      // For all other errors: ticket may not have reached the server — store locally
       await db.tickets.add({
         ticket_id,
         workflow_id,

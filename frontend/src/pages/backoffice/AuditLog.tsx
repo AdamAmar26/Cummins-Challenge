@@ -4,8 +4,16 @@ import { ChevronLeft, Download, Search, ChevronDown, ChevronUp } from 'lucide-re
 import { fetchLogs } from '../../services/api'
 import type { DecisionLog } from '../../types'
 
-const AGENT_NAMES = ['', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
+const AGENT_NAMES = ['', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
 const STATUSES = ['', 'logged', 'pending_approval', 'approved', 'denied', 'info_requested']
+
+function safeJsonFormat(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2)
+  } catch {
+    return raw ?? ''
+  }
+}
 
 export default function AuditLog() {
   const navigate = useNavigate()
@@ -54,6 +62,7 @@ export default function AuditLog() {
   }
 
   const agentColor: Record<string, string> = {
+    KnowledgeAgent: 'bg-teal-100 text-teal-700',
     EvidenceAgent: 'bg-blue-100 text-blue-700',
     TriageAgent: 'bg-purple-100 text-purple-700',
     EscalationAgent: 'bg-amber-100 text-amber-700',
@@ -215,13 +224,13 @@ export default function AuditLog() {
                         <div>
                           <p className="text-xs text-gray-400 mb-1">Input</p>
                           <pre className="text-xs bg-white rounded p-2 border overflow-auto max-h-40 text-gray-700">
-                            {JSON.stringify(JSON.parse(log.input_json), null, 2)}
+                            {safeJsonFormat(log.input_json)}
                           </pre>
                         </div>
                         <div>
                           <p className="text-xs text-gray-400 mb-1">Output</p>
                           <pre className="text-xs bg-white rounded p-2 border overflow-auto max-h-40 text-gray-700">
-                            {JSON.stringify(JSON.parse(log.output_json), null, 2)}
+                            {safeJsonFormat(log.output_json)}
                           </pre>
                         </div>
                       </div>

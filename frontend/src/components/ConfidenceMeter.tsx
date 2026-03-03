@@ -18,7 +18,14 @@ export function ConfidenceMeter({ confidence, showLabel = true }: Props) {
           <span className={`text-sm font-bold ${textColor}`}>{pct}%</span>
         </div>
       )}
-      <div className="h-3 w-full rounded-full bg-gray-200 overflow-hidden">
+      <div
+        className="h-3 w-full rounded-full bg-gray-200 overflow-hidden"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`AI confidence: ${pct}%`}
+      >
         <div
           className={`h-3 rounded-full transition-all duration-500 ${color}`}
           style={{ width: `${pct}%` }}

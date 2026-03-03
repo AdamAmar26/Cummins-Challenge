@@ -361,6 +361,180 @@ def gen_electrical_tickets(n: int = 10) -> list:
 
 
 # ---------------------------------------------------------------------------
+# Scenario 6: Edge Cases (low-priority, ambiguous, empty fault codes)
+# ---------------------------------------------------------------------------
+
+def gen_edge_case_tickets() -> list:
+    """
+    Edge case tickets for improved evaluation coverage:
+      - Low-priority / low-risk issues
+      - Conflicting / ambiguous evidence
+      - No fault codes (symptom-only diagnosis)
+    These improve evaluation coverage and ensure the triage agent handles
+    sparse or contradictory inputs gracefully.
+    """
+    tickets = []
+
+    # --- Low priority / low risk tickets ---
+    low_priority_variants = [
+        {
+            "issue_text": "Minor oil seep noticed at valve cover gasket. No pressure drop or warning lights.",
+            "evidence": {"fault_codes": [], "oil_pressure_psi": 45, "oil_level": "normal", "leak_visible": True, "leak_location": "valve_cover_gasket"},
+            "expected_risk": "low",
+            "priority": "low",
+            "notes": "Low priority — cosmetic seep, no operational impact",
+        },
+        {
+            "issue_text": "Slight vibration at idle only. Disappears above 800 rpm. No fault codes.",
+            "evidence": {"fault_codes": [], "engine_rpm_at_fault": 600, "vibration_location": "cab_floor", "coolant_temp_c": 88},
+            "expected_risk": "low",
+            "priority": "low",
+            "notes": "Low priority — idle vibration, possibly harmonic",
+        },
+        {
+            "issue_text": "Fuel economy has dropped by approximately 8% over the last month. No alarms.",
+            "evidence": {"fault_codes": [], "fuel_efficiency_drop_pct": 8, "air_filter_condition": "dirty", "coolant_temp_c": 86},
+            "expected_risk": "low",
+            "priority": "low",
+            "notes": "Low priority — gradual efficiency decline, no immediate safety risk",
+        },
+        {
+            "issue_text": "Intake air filter service indicator light on. No other warnings.",
+            "evidence": {"fault_codes": ["153"], "air_filter_condition": "dirty", "boost_pressure_psi": 20, "coolant_temp_c": 89},
+            "expected_risk": "low",
+            "priority": "low",
+            "notes": "Low priority — scheduled maintenance reminder",
+        },
+        {
+            "issue_text": "Small coolant drip from drain plug after last service. Tightened by tech, monitoring.",
+            "evidence": {"fault_codes": [], "coolant_level": "normal", "leak_visible": True, "leak_location": "drain_plug"},
+            "expected_risk": "low",
+            "priority": "low",
+            "notes": "Low priority — minor post-service drip",
+        },
+    ]
+
+    for v in low_priority_variants:
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "low_priority_edge_case",
+            "issue_text": v["issue_text"],
+            "evidence": v["evidence"],
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": v["priority"],
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": v["notes"],
+            },
+        })
+
+    # --- Conflicting / ambiguous evidence tickets ---
+    ambiguous_variants = [
+        {
+            "issue_text": "Oil pressure alarm triggered but oil level normal and no audible knocking.",
+            "evidence": {
+                "fault_codes": ["415"],
+                "oil_pressure_psi": 35,
+                "oil_level": "normal",
+                "oil_color": "normal_amber",
+                "engine_noise": "none",
+                "coolant_temp_c": 90,
+            },
+            "expected_risk": "medium",
+            "notes": "Ambiguous — fault code says low pressure but measured pressure is normal (sensor fault?)",
+        },
+        {
+            "issue_text": "Coolant temperature sensor alarm but coolant feels cool to touch and no steam.",
+            "evidence": {
+                "fault_codes": ["144"],
+                "coolant_temp_c": 72,
+                "coolant_level": "normal",
+                "steam_visible": False,
+                "ambient_temp_c": 22,
+            },
+            "expected_risk": "low",
+            "notes": "Ambiguous — sensor voltage high but actual temperature low, suggests sensor fault not overheating",
+        },
+        {
+            "issue_text": "Multiple fault codes appearing after heavy rain event. Codes clear after engine restart.",
+            "evidence": {
+                "fault_codes": ["111", "227", "285"],
+                "battery_voltage_v": 12.8,
+                "wiring_visible_damage": False,
+                "recent_event": "heavy_rain_water_ingress_suspected",
+                "codes_persistent": False,
+            },
+            "expected_risk": "medium",
+            "notes": "Ambiguous — multiple critical-looking codes but intermittent (moisture ingress)",
+        },
+    ]
+
+    for v in ambiguous_variants:
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "ambiguous_evidence",
+            "issue_text": v["issue_text"],
+            "evidence": v["evidence"],
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": v["notes"],
+            },
+        })
+
+    # --- No fault codes (symptom-only diagnosis) ---
+    no_codes_variants = [
+        {
+            "issue_text": "Engine makes loud clattering sound at startup for 5-10 seconds then quietens.",
+            "evidence": {"fault_codes": [], "oil_level": "low", "oil_color": "black", "engine_hours_since_last_service": 480},
+            "expected_risk": "high",
+            "notes": "No fault codes — cold startup clatter with low/degraded oil suggests bearing wear risk",
+        },
+        {
+            "issue_text": "Engine runs rough at low RPM. Slight black smoke. No codes on ECM panel.",
+            "evidence": {"fault_codes": [], "exhaust_smoke_color": "black", "engine_rpm_at_fault": 800, "air_filter_condition": "unknown"},
+            "expected_risk": "medium",
+            "notes": "No fault codes — rich mixture symptom, multiple possible causes",
+        },
+        {
+            "issue_text": "Intermittent stalling during operation. Tech cannot reproduce fault in workshop.",
+            "evidence": {"fault_codes": [], "stall_frequency": "once_per_day", "fuel_level": "quarter_tank", "ambient_temp_c": 36},
+            "expected_risk": "medium",
+            "notes": "No fault codes — intermittent stall, possibly fuel starvation at low tank level in heat",
+        },
+    ]
+
+    for v in no_codes_variants:
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "no_fault_codes",
+            "issue_text": v["issue_text"],
+            "evidence": v["evidence"],
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "medium" if v["expected_risk"] != "high" else "high",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": v["notes"],
+            },
+        })
+
+    return tickets
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -371,6 +545,7 @@ def generate_all() -> list:
         + gen_turbocharger_tickets(10)
         + gen_coolant_leak_tickets(10)
         + gen_electrical_tickets(10)
+        + gen_edge_case_tickets()
     )
     random.shuffle(all_tickets)
     return all_tickets
@@ -390,6 +565,9 @@ if __name__ == "__main__":
                     "turbocharger_fault",
                     "coolant_leak",
                     "electrical_fault",
+                    "low_priority_edge_case",
+                    "ambiguous_evidence",
+                    "no_fault_codes",
                 ],
                 "data_provenance": (
                     "Entirely synthetic data generated by generate_synthetic.py. "

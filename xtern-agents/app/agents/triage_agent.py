@@ -3,6 +3,10 @@ import json
 from app.schemas.agent_outputs import TriageOutput
 from app.services.ollama_client import OllamaError, generate
 
+
+class LLMUnavailableError(RuntimeError):
+    """Raised when all LLM retries fail due to Ollama being unreachable."""
+
 AGENT_VERSION = "v2"
 
 TRIAGE_PROMPT_TEMPLATE = """You are a senior service triage specialist for heavy-duty Cummins diesel engines.
@@ -12,7 +16,9 @@ ISSUE: {issue_text}
 LOCATION: {location_context}
 EVIDENCE (JSON): {evidence_json}
 
-CUMMINS ISX FAULT CODE REFERENCE:
+{knowledge_context}
+
+CUMMINS ISX FAULT CODE REFERENCE (fallback if not in knowledge context):
 - 111: ECM Critical Internal Failure → HIGH RISK, escalate immediately
 - 115: Engine Speed/Position Sensor Signal Loss → HIGH RISK
 - 125: Intake Manifold Pressure Below Normal → MEDIUM RISK
@@ -78,11 +84,13 @@ def run_triage_agent(
     issue_text: str,
     evidence: dict,
     location_context: str = "",
+    knowledge_context: str = "",
 ) -> TriageOutput:
     prompt = TRIAGE_PROMPT_TEMPLATE.format(
         issue_text=issue_text,
         evidence_json=json.dumps(evidence, ensure_ascii=False),
         location_context=location_context or "Remote field site",
+        knowledge_context=knowledge_context or "FAULT CODE KNOWLEDGE BASE: No codes retrieved (no fault codes in evidence).",
     )
 
     format_schema = TriageOutput.model_json_schema()
@@ -106,6 +114,10 @@ def run_triage_agent(
             data["confidence"] = max(0.0, min(1.0, conf))
 
             return TriageOutput(**data)
+        except OllamaError:
+            if attempt == 2:
+                # All retries exhausted with Ollama unreachable — signal LLM_UNAVAILABLE
+                raise LLMUnavailableError("Ollama unreachable after 3 attempts")
         except Exception:
             if attempt == 2:
                 return TriageOutput(

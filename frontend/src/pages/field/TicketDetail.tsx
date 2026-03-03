@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock } from 'lucide-react'
+import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw } from 'lucide-react'
 import { fetchTicketDetail } from '../../services/api'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
@@ -14,6 +14,7 @@ export default function TicketDetail() {
 
   const [detail, setDetail] = useState<TicketDetail | null>(null)
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState<string | null>(null)
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
 
   // Workflow result may be passed via navigation state (fresh analysis)
@@ -21,9 +22,10 @@ export default function TicketDetail() {
 
   useEffect(() => {
     if (!ticketId) return
+    setFetchError(null)
     fetchTicketDetail(ticketId)
       .then(setDetail)
-      .catch(() => {})
+      .catch(() => setFetchError('Could not load ticket details. Check your connection.'))
       .finally(() => setLoading(false))
   }, [ticketId])
 
@@ -61,6 +63,41 @@ export default function TicketDetail() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <p className="text-gray-400 text-sm animate-pulse">Loading ticket…</p>
+      </div>
+    )
+  }
+
+  if (fetchError && !passedResult) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <header className="page-header">
+          <button onClick={() => navigate('/field')} className="text-blue-200 hover:text-white">
+            <ChevronLeft size={24} />
+          </button>
+          <h1 className="text-lg font-bold">Ticket Detail</h1>
+          <div className="w-6" />
+        </header>
+        <div className="max-w-lg mx-auto px-4 py-8">
+          <div className="card border-red-200 bg-red-50 text-center py-8">
+            <AlertTriangle size={32} className="mx-auto text-red-400 mb-3" />
+            <p className="text-sm text-red-700 font-medium">{fetchError}</p>
+            <button
+              onClick={() => {
+                setLoading(true)
+                setFetchError(null)
+                if (ticketId) {
+                  fetchTicketDetail(ticketId)
+                    .then(setDetail)
+                    .catch(() => setFetchError('Could not load ticket details. Check your connection.'))
+                    .finally(() => setLoading(false))
+                }
+              }}
+              className="btn-secondary mt-4 inline-flex items-center gap-2"
+            >
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        </div>
       </div>
     )
   }

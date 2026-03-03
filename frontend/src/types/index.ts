@@ -33,7 +33,27 @@ export interface EscalationOutput {
   approval_required_for_actions: string[]
 }
 
+export interface RetrievedFaultCode {
+  code: string
+  description: string
+  severity: string
+  system: string
+  implied_risk: string
+  spn?: string | null
+  fmi?: string | null
+  source_ref?: string | null
+}
+
+export interface KnowledgeAgentOutput {
+  matched_codes: RetrievedFaultCode[]
+  unmatched_codes: string[]
+  highest_implied_risk: string
+  context_block: string
+  knowledge_base_size: number
+}
+
 export interface WorkflowResult {
+  knowledge?: KnowledgeAgentOutput | null
   evidence: EvidenceOutput | null
   triage: TriageOutput | null
   escalation: EscalationOutput
@@ -48,14 +68,14 @@ export interface ServiceTicket {
   status: TicketStatus
   priority: 'low' | 'medium' | 'high'
   issue_text: string
-  location_context?: string
-  assigned_tech?: string
-  assigned_supervisor?: string
+  location_context?: string | null
+  assigned_tech?: string | null
+  assigned_supervisor?: string | null
   evidence_json: string   // JSON string
   offline_created: boolean
   created_at: string
-  updated_at?: string
-  synced_at?: string
+  updated_at?: string | null
+  synced_at?: string | null
 }
 
 export interface DecisionLog {

@@ -4,11 +4,14 @@ Offline reconciliation service.
 When a field device reconnects it posts a batch of mutations that happened
 while it was offline.  This module replays them in order, applying a
 last-write-wins strategy based on client_timestamp vs server updated_at.
+
+After reconciliation, the caller is responsible for triggering the AI
+workflow on any newly created tickets (see /sync/reconcile in main.py).
 """
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 
 from sqlalchemy.orm import Session
@@ -24,10 +27,15 @@ def reconcile_mutations(
 ) -> dict:
     results = []
     conflicts = []
+    new_ticket_ids: list[str] = []
 
     for mutation in mutations:
         try:
-            _process_mutation(db, mutation, results, conflicts)
+            was_created = _process_mutation(db, mutation, results, conflicts)
+            if was_created:
+                # Extract the ticket_id from the last results entry
+                if results and results[-1].get("status") == "created":
+                    new_ticket_ids.append(results[-1]["ticket_id"])
         except Exception as exc:
             conflicts.append(
                 {
@@ -42,7 +50,8 @@ def reconcile_mutations(
         "conflicts": len(conflicts),
         "results": results,
         "conflict_details": conflicts,
-        "server_timestamp": datetime.utcnow().isoformat(),
+        "new_ticket_ids": new_ticket_ids,
+        "server_timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -51,9 +60,15 @@ def _process_mutation(
     mutation: OfflineMutation,
     results: list,
     conflicts: list,
-) -> None:
+) -> bool:
+    """
+    Process a single mutation.
+
+    Returns True if a new ticket was created (so the caller can trigger AI workflow).
+    """
     op = mutation.operation
     payload = mutation.payload
+    now = datetime.now(timezone.utc)
 
     if op == "create_ticket":
         existing = db.query(ServiceTicket).filter(
@@ -64,15 +79,21 @@ def _process_mutation(
             # Ticket already exists on server — apply last-write-wins
             try:
                 client_ts = datetime.fromisoformat(mutation.client_timestamp)
-            except ValueError:
-                client_ts = datetime.utcnow()
+                # Make timezone-aware if naive
+                if client_ts.tzinfo is None:
+                    client_ts = client_ts.replace(tzinfo=timezone.utc)
+            except (ValueError, AttributeError):
+                client_ts = now
 
             server_ts = existing.updated_at or existing.created_at
+            if server_ts is not None and server_ts.tzinfo is None:
+                server_ts = server_ts.replace(tzinfo=timezone.utc)
+
             if server_ts is None or client_ts > server_ts:
                 existing.issue_text = payload.get("issue_text", existing.issue_text)
                 existing.evidence_json = json.dumps(payload.get("evidence", {}))
-                existing.updated_at = datetime.utcnow()
-                existing.synced_at = datetime.utcnow()
+                existing.updated_at = now
+                existing.synced_at = now
                 db.commit()
                 results.append(
                     {
@@ -89,18 +110,19 @@ def _process_mutation(
                         "ticket_id": existing.ticket_id,
                     }
                 )
+            return False
         else:
             db_ticket = ServiceTicket(
                 ticket_id=payload.get("ticket_id") or str(uuid.uuid4()),
                 workflow_id=payload.get("workflow_id") or str(uuid.uuid4()),
-                status=payload.get("status", "DRAFT"),
+                status="DRAFT",
                 priority=payload.get("priority", "medium"),
                 issue_text=payload.get("issue_text", ""),
                 location_context=payload.get("location_context"),
                 assigned_tech=payload.get("assigned_tech"),
                 evidence_json=json.dumps(payload.get("evidence", {})),
                 offline_created=True,
-                synced_at=datetime.utcnow(),
+                synced_at=now,
             )
             db.add(db_ticket)
             db.commit()
@@ -111,6 +133,7 @@ def _process_mutation(
                     "ticket_id": db_ticket.ticket_id,
                 }
             )
+            return True
 
     elif op == "update_ticket":
         ticket_id = payload.get("ticket_id")
@@ -123,8 +146,8 @@ def _process_mutation(
                 existing.evidence_json = json.dumps(payload["evidence"])
             if payload.get("status"):
                 existing.status = payload["status"]
-            existing.updated_at = datetime.utcnow()
-            existing.synced_at = datetime.utcnow()
+            existing.updated_at = now
+            existing.synced_at = now
             db.commit()
             results.append(
                 {
@@ -141,6 +164,7 @@ def _process_mutation(
                     "ticket_id": ticket_id,
                 }
             )
+        return False
 
     elif op == "add_evidence":
         ticket_id = payload.get("ticket_id")
@@ -155,8 +179,8 @@ def _process_mutation(
                 current = {}
             current.update(payload.get("evidence", {}))
             existing.evidence_json = json.dumps(current)
-            existing.updated_at = datetime.utcnow()
-            existing.synced_at = datetime.utcnow()
+            existing.updated_at = now
+            existing.synced_at = now
             db.commit()
             results.append(
                 {
@@ -173,6 +197,8 @@ def _process_mutation(
                     "ticket_id": ticket_id,
                 }
             )
+        return False
+
     else:
         conflicts.append(
             {
@@ -180,3 +206,4 @@ def _process_mutation(
                 "reason": f"UNKNOWN_OPERATION: {op}",
             }
         )
+        return False

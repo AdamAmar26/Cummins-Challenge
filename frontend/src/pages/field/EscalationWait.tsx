@@ -72,20 +72,23 @@ export default function EscalationWait() {
               </p>
             </div>
 
-            {triage && (
+            {triage && result?.escalation && (
               <>
                 <div className="card">
                   <h3 className="text-xs text-gray-500 uppercase tracking-wide mb-3">
                     Why Escalated
                   </h3>
                   <div className="space-y-2 mb-3">
-                    {result.escalation.reason_codes.map((code) => (
+                    {(result.escalation.reason_codes ?? []).map((code) => (
                       <div key={code} className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-red-500" />
                         <span className="text-sm text-gray-700">
                           {code === 'LOW_CONFIDENCE' && `AI confidence is ${Math.round(triage.confidence * 100)}% (below 80% threshold)`}
+                          {code === 'CONFIDENCE_FLOOR_BREACH' && `AI confidence is critically low (below 30% floor) — mandatory human review`}
                           {code === 'HIGH_RISK' && 'Risk level classified as HIGH'}
                           {code === 'SAFETY_ACTION' && 'Recommended steps include safety-critical actions'}
+                          {code === 'LLM_UNAVAILABLE' && 'AI service unavailable — all tickets are escalated until service is restored'}
+                          {!['LOW_CONFIDENCE', 'CONFIDENCE_FLOOR_BREACH', 'HIGH_RISK', 'SAFETY_ACTION', 'LLM_UNAVAILABLE'].includes(code) && code}
                         </span>
                       </div>
                     ))}

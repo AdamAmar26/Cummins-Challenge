@@ -147,6 +147,9 @@ export default function EscalationQueue() {
               {/* Card header */}
               <button
                 onClick={() => toggleExpanded(logId)}
+                aria-expanded={isExpanded}
+                aria-controls={`escalation-details-${logId}`}
+                aria-label={`${isExpanded ? 'Collapse' : 'Expand'} escalation for ticket ${ticket?.ticket_id ?? logId}`}
                 className="w-full flex items-start justify-between gap-4 p-4 hover:bg-gray-50 transition text-left"
               >
                 <div className="flex-1 min-w-0">
@@ -166,14 +169,14 @@ export default function EscalationQueue() {
                     </div>
                   )}
                 </div>
-                <div className="flex-shrink-0">
+                <div className="flex-shrink-0" aria-hidden="true">
                   {isExpanded ? <ChevronUp size={18} className="text-gray-400" /> : <ChevronDown size={18} className="text-gray-400" />}
                 </div>
               </button>
 
               {/* Expanded details */}
               {isExpanded && (
-                <div className="border-t px-4 pb-4 pt-4 space-y-4">
+                <div id={`escalation-details-${logId}`} className="border-t px-4 pb-4 pt-4 space-y-4">
                   {/* Reason codes */}
                   <div>
                     <p className="text-xs text-gray-500 mb-2">Escalation Reasons</p>

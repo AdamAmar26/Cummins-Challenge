@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { OfflineIndicator } from './components/OfflineIndicator'
@@ -15,10 +16,10 @@ import SupervisorDashboard from './pages/backoffice/SupervisorDashboard'
 import EscalationQueue from './pages/backoffice/EscalationQueue'
 import AuditLog from './pages/backoffice/AuditLog'
 
-function RequireAuth({ children }: { children: JSX.Element }) {
+function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
-  return children
+  return <>{children}</>
 }
 
 function RequireRole({
@@ -26,14 +27,14 @@ function RequireRole({
   children,
 }: {
   role: 'tech' | 'supervisor'
-  children: JSX.Element
+  children: ReactNode
 }) {
   const { user } = useAuth()
   if (!user) return <Navigate to="/login" replace />
   if (user.role !== role) {
     return <Navigate to={user.role === 'supervisor' ? '/supervisor' : '/field'} replace />
   }
-  return children
+  return <>{children}</>
 }
 
 export default function App() {

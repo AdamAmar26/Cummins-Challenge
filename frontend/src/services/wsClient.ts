@@ -18,6 +18,7 @@ class WsClient {
   private handlers: MessageHandler[] = []
   private clientId = `client-${Math.random().toString(36).slice(2)}`
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private pingInterval: ReturnType<typeof setInterval> | null = null
   private shouldReconnect = false
   private role: UserRole = 'tech'
 
@@ -27,14 +28,22 @@ class WsClient {
     this._connect()
   }
 
+  private _clearPing() {
+    if (this.pingInterval !== null) {
+      clearInterval(this.pingInterval)
+      this.pingInterval = null
+    }
+  }
+
   private _connect() {
+    this._clearPing()
     const url = `${BASE_WS_URL}/ws/${this.clientId}?role=${this.role}`
     this.socket = new WebSocket(url)
 
     this.socket.onopen = () => {
       console.log('[WS] Connected')
-      // Keep-alive ping every 25s
-      setInterval(() => {
+      // Keep-alive ping every 25s — stored so it can be cleared on disconnect
+      this.pingInterval = setInterval(() => {
         if (this.socket?.readyState === WebSocket.OPEN) {
           this.socket.send('ping')
         }
@@ -53,6 +62,7 @@ class WsClient {
 
     this.socket.onclose = () => {
       console.log('[WS] Disconnected')
+      this._clearPing()
       if (this.shouldReconnect) {
         this.reconnectTimer = setTimeout(() => this._connect(), 3_000)
       }
@@ -65,6 +75,7 @@ class WsClient {
 
   disconnect() {
     this.shouldReconnect = false
+    this._clearPing()
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
     this.socket?.close()
   }

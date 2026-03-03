@@ -9,7 +9,7 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
-    # Remove the deploy section if you don't have a GPU
+    # Uncomment to enable GPU acceleration (requires NVIDIA Container Toolkit)
     # deploy:
     #   resources:
     #     reservations:
@@ -30,10 +30,26 @@ services:
       - OLLAMA_MODEL=mistral
       - SQLITE_PATH=/data/decision_logs.sqlite3
       - ESCALATION_CONF_THRESHOLD=0.80
+      - CONFIDENCE_FLOOR=0.30
     volumes:
       - backend_data:/data
     depends_on:
       - ollama
+    restart: unless-stopped
+
+  frontend:
+    image: node:20-alpine
+    container_name: cummins_frontend
+    working_dir: /app
+    command: sh -c "npm install && npm run build && npx serve -s dist -l 3000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    depends_on:
+      - backend
     restart: unless-stopped
 
 volumes:
