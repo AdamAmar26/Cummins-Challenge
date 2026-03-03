@@ -22,6 +22,24 @@ Field technicians encounter critical engine failures in remote locations — min
 
 ---
 
+## Latest Upgrade (2026-03-03)
+
+The project was upgraded with a backend-first intelligence layer, lifecycle parity fixes, and richer dashboards:
+
+- **Workflow telemetry + replay** - persisted timeline events for each workflow run and replay/status endpoints.
+- **Supervisor intelligence** - ranked pending approvals with urgency tiers, SLA countdowns, and explainable priority reasons.
+- **Executive analytics APIs** - trend, hotspot, performance, and SLA endpoints now drive dashboard charts.
+- **Ticket story API** - deterministic narrative endpoint for demo-safe ticket summaries.
+- **Fallback controls + readiness** - warmup/readiness APIs plus deterministic demo fallback mode toggles.
+- **Parity + lifecycle fixes** - structured workflow outputs available after refresh, dynamic confidence behavior, and clearer `APPROVED -> IN_PROGRESS -> RESOLVED` flows.
+- **Field evidence capture upgrade** - expanded required evidence fields aligned with backend triage logic.
+
+See:
+- `docs/upgrade_notes_2026_03_03.md` for full implementation details.
+- `docs/changelog.md` for chronological release history.
+
+---
+
 ## Architecture
 
 ```
@@ -259,6 +277,7 @@ docker exec -it cummins_ollama ollama pull mistral
 │   ├── pricing_economics.md          # +10 bonus points
 │   ├── integration_sla.md            # +10 bonus points
 │   ├── demo_script.md
+│   ├── upgrade_notes_2026_03_03.md   # Latest backend + frontend upgrade details
 │   └── model_license_legal.md        # +10 bonus points
 ├── examples/
 │   └── decision_logs.json            # 3 complete workflow examples
@@ -270,7 +289,9 @@ docker exec -it cummins_ollama ollama pull mistral
 
 ## Changelog
 
-See `docs/changelog.md` for a summary of major changes and implementation updates.
+See:
+- `docs/changelog.md` for a summary of major changes and implementation updates.
+- `docs/upgrade_notes_2026_03_03.md` for the latest backend intelligence, lifecycle, and dashboard upgrade details.
 
 ---
 
@@ -287,10 +308,25 @@ See `docs/changelog.md` for a summary of major changes and implementation update
 | `GET` | `/tickets/{id}` | Ticket detail + decision logs + approvals |
 | `PATCH` | `/tickets/{id}` | Update status / evidence / priority |
 | `GET` | `/approval/pending` | List pending supervisor approvals |
+| `GET` | `/approval/pending/intel` | Ranked pending approvals with urgency tiers and SLA fields |
 | `POST` | `/approval/{log_id}` | Submit approved / denied / info_requested |
 | `GET` | `/logs` | Audit log (filter: agent, ticket, status, pagination) |
 | `GET` | `/logs/export` | Download full audit log as CSV |
 | `GET` | `/kpis` | Live KPI metrics |
+| `GET` | `/tickets/{id}/workflow/latest` | Reconstruct latest workflow outputs for a ticket |
+| `GET` | `/tickets/{ticket_id}/workflow/timeline` | Timeline replay for latest workflow on a ticket |
+| `GET` | `/workflows/{workflow_id}/events` | Workflow event stream replay |
+| `GET` | `/workflows/{workflow_id}/status` | Current workflow stage/status snapshot |
+| `GET` | `/tickets/{ticket_id}/story` | Deterministic narrative summary for a ticket |
+| `GET` | `/analytics/overview` | Time-windowed KPI trend and distribution summary |
+| `GET` | `/analytics/escalation-hotspots` | Escalation reason/location hotspot analytics |
+| `GET` | `/analytics/agent-performance` | Agent latency and throughput metrics |
+| `GET` | `/analytics/approval-sla` | Approval SLA trend and breach metrics |
+| `GET` | `/health/detailed` | Readiness and subsystem health details |
+| `POST` | `/admin/warmup` | Trigger model/readiness warmup |
+| `GET` | `/demo/fallback/status` | Read deterministic fallback mode status |
+| `POST` | `/demo/fallback/enable` | Enable deterministic fallback mode |
+| `POST` | `/demo/fallback/disable` | Disable deterministic fallback mode |
 | `POST` | `/sync/reconcile` | Replay offline mutations from field device |
 | `WS` | `/ws/{client_id}?role=tech\|supervisor` | Real-time push notifications |
 

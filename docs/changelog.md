@@ -5,6 +5,38 @@
 
 ---
 
+## 2026-03-03 — Backend intelligence, lifecycle parity, and premium dashboards
+
+- **Backend intelligence platform**
+  - Added persisted workflow telemetry (`workflow_events`) with replay/status endpoints.
+  - Added supervisor intelligence ranking API (`/approval/pending/intel`) with urgency tiers, scoring reasons, and SLA timing fields.
+  - Added executive analytics endpoints (`/analytics/overview`, `/analytics/escalation-hotspots`, `/analytics/agent-performance`, `/analytics/approval-sla`).
+  - Added deterministic ticket narrative endpoint (`/tickets/{ticket_id}/story`).
+  - Added readiness/warmup and demo fallback controls (`/health/detailed`, `/admin/warmup`, `/demo/fallback/*`).
+
+- **Stability + parity fixes**
+  - Enriched `GET /approval/pending` response with structured `knowledge`, `evidence`, `triage`, `escalation`, and `source_log_ids`.
+  - Added `GET /tickets/{ticket_id}/workflow/latest` for reliable frontend state reconstruction after refresh.
+  - Duplicate ticket creation now returns `409` with structured error (`TICKET_ID_EXISTS`) instead of unhandled `500`.
+  - Improved sync conflict checks so stale client updates do not overwrite newer server state.
+  - Updated risk-level compatibility to include `'unknown'` across backend/frontend contracts.
+  - Improved triage confidence calibration logic so confidence varies by ticket evidence and severity.
+
+- **Frontend workflow + dashboard upgrades**
+  - Field new-ticket form now enforces required, backend-aligned evidence capture fields.
+  - Field ticket lifecycle is explicit and actionable: `APPROVED -> IN_PROGRESS -> RESOLVED`.
+  - Supervisor dashboard now surfaces lifecycle flow, active in-progress tickets, and richer analytics panels.
+  - Added Bloomberg-style command-center visuals and trend cards for field/supervisor dashboards.
+
+- **Quality gates**
+  - Added regression tests for backend upgrade endpoints and lifecycle/parity behavior.
+  - Added frontend tests for supervisor queue/dashboard and ticket detail reconstruction.
+  - Verified local gates: `pytest -q`, `npm run test`, and `npm run build` all passing.
+
+- **Documentation**
+  - Added detailed release notes: `docs/upgrade_notes_2026_03_03.md`.
+  - Updated `README.md` with latest-upgrade summary and expanded API reference.
+
 ## 2026-03-03 — Full-stack implementation & local dev hardening
 
 - **Frontend implemented (React PWA)**
@@ -49,4 +81,3 @@
     - API reference table and design decisions.
     - Explicit note on Mistral 7B latency on CPU vs GPU.
   - Linked this `docs/changelog.md` from the README for future updates.
-
