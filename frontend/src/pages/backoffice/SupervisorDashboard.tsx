@@ -1,13 +1,41 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, ListChecks, FileText, LogOut,
-  Bell, TrendingUp, AlertTriangle, CheckCircle, Clock3,
+  ListChecks,
+  FileText,
+  LogOut,
+  Bell,
+  TrendingUp,
+  AlertTriangle,
+  CheckCircle,
+  Clock3,
+  Activity,
+  Gauge,
+  ShieldAlert,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
-import { fetchKPIs, fetchPendingApprovals, fetchTickets } from '../../services/api'
-import type { KPIs, PendingApprovalView, ServiceTicket, TicketStatus, WsMessage, WsEscalationMsg } from '../../types'
+import {
+  fetchKPIs,
+  fetchPendingApprovals,
+  fetchTickets,
+  fetchAnalyticsOverview,
+  fetchEscalationHotspots,
+  fetchAgentPerformance,
+  fetchApprovalSla,
+} from '../../services/api'
+import type {
+  KPIs,
+  PendingApprovalView,
+  ServiceTicket,
+  TicketStatus,
+  WsMessage,
+  WsEscalationMsg,
+  AnalyticsOverviewResponse,
+  EscalationHotspotsResponse,
+  AgentPerformanceResponse,
+  ApprovalSlaResponse,
+} from '../../types'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
 
@@ -25,32 +53,87 @@ function ticketFreshness(ticket: ServiceTicket): number {
   return new Date(ticket.updated_at ?? ticket.created_at).getTime()
 }
 
+function Sparkline({ values, color }: { values: number[]; color: string }) {
+  if (values.length === 0) {
+    return <div className="h-10 rounded bg-slate-800/40" />
+  }
+
+  const w = 240
+  const h = 48
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min || 1
+
+  const points = values
+    .map((v, i) => {
+      const x = (i / Math.max(1, values.length - 1)) * w
+      const y = h - ((v - min) / range) * h
+      return `${x},${y}`
+    })
+    .join(' ')
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-12 w-full" preserveAspectRatio="none">
+      <polyline
+        fill="none"
+        stroke={color}
+        strokeWidth="3"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        points={points}
+      />
+    </svg>
+  )
+}
+
 export default function SupervisorDashboard() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [kpis, setKpis] = useState<KPIs | null>(null)
   const [pending, setPending] = useState<PendingApprovalView[]>([])
   const [tickets, setTickets] = useState<ServiceTicket[]>([])
+  const [overview, setOverview] = useState<AnalyticsOverviewResponse | null>(null)
+  const [hotspots, setHotspots] = useState<EscalationHotspotsResponse | null>(null)
+  const [agentPerf, setAgentPerf] = useState<AgentPerformanceResponse | null>(null)
+  const [approvalSla, setApprovalSla] = useState<ApprovalSlaResponse | null>(null)
+  const [analyticsWindow, setAnalyticsWindow] = useState<'24h' | '7d' | '30d'>('7d')
   const [newAlerts, setNewAlerts] = useState<WsEscalationMsg[]>([])
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
-    try {
-      const [kRes, pRes, tRes] = await Promise.allSettled([
-        fetchKPIs(),
-        fetchPendingApprovals(),
-        fetchTickets({ limit: 200 }),
-      ])
+    const bucket = analyticsWindow === '24h' ? 'hour' : 'day'
 
-      if (kRes.status === 'fulfilled') setKpis(kRes.value)
-      if (pRes.status === 'fulfilled') setPending(pRes.value)
-      if (tRes.status === 'fulfilled') setTickets(tRes.value)
-    } catch {}
+    const [
+      kRes,
+      pRes,
+      tRes,
+      overviewRes,
+      hotspotsRes,
+      agentRes,
+      slaRes,
+    ] = await Promise.allSettled([
+      fetchKPIs(),
+      fetchPendingApprovals(),
+      fetchTickets({ limit: 200 }),
+      fetchAnalyticsOverview({ window: analyticsWindow, bucket }),
+      fetchEscalationHotspots({ window: analyticsWindow }),
+      fetchAgentPerformance({ window: analyticsWindow }),
+      fetchApprovalSla({ window: analyticsWindow, bucket }),
+    ])
+
+    if (kRes.status === 'fulfilled') setKpis(kRes.value)
+    if (pRes.status === 'fulfilled') setPending(pRes.value)
+    if (tRes.status === 'fulfilled') setTickets(tRes.value)
+    if (overviewRes.status === 'fulfilled') setOverview(overviewRes.value)
+    if (hotspotsRes.status === 'fulfilled') setHotspots(hotspotsRes.value)
+    if (agentRes.status === 'fulfilled') setAgentPerf(agentRes.value)
+    if (slaRes.status === 'fulfilled') setApprovalSla(slaRes.value)
+
     setLoading(false)
-  }, [])
+  }, [analyticsWindow])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { void load() }, [load])
 
   useWebSocket('supervisor', (msg: WsMessage) => {
     if (msg.type === 'ESCALATION_REQUIRED') {
@@ -64,43 +147,43 @@ export default function SupervisorDashboard() {
 
   const kpiCards = kpis
     ? [
-        {
-          label: 'Pending Approvals',
-          value: kpis.pending_approvals,
-          icon: <AlertTriangle size={20} className="text-amber-600" />,
-          color: kpis.pending_approvals > 0 ? 'border-amber-300 bg-amber-50' : '',
-        },
-        {
-          label: 'Total Tickets',
-          value: kpis.total_tickets,
-          icon: <ListChecks size={20} className="text-blue-600" />,
-          color: '',
-        },
-        {
-          label: 'Resolved',
-          value: kpis.resolved_tickets,
-          icon: <CheckCircle size={20} className="text-green-600" />,
-          color: '',
-        },
-        {
-          label: 'Avg Confidence',
-          value: `${kpis.avg_confidence_pct}%`,
-          icon: <TrendingUp size={20} className="text-purple-600" />,
-          color: '',
-        },
-        {
-          label: 'Escalation Rate',
-          value: `${kpis.escalation_rate_pct}%`,
-          icon: <Bell size={20} className="text-red-500" />,
-          color: '',
-        },
-        {
-          label: 'FTFR Estimate',
-          value: `${kpis.ftfr_estimate_pct}%`,
-          icon: <TrendingUp size={20} className="text-teal-600" />,
-          color: '',
-        },
-      ]
+      {
+        label: 'Pending Approvals',
+        value: kpis.pending_approvals,
+        icon: <AlertTriangle size={20} className="text-amber-600" />,
+        color: kpis.pending_approvals > 0 ? 'border-amber-300 bg-amber-50' : '',
+      },
+      {
+        label: 'Total Tickets',
+        value: kpis.total_tickets,
+        icon: <ListChecks size={20} className="text-blue-600" />,
+        color: '',
+      },
+      {
+        label: 'Resolved',
+        value: kpis.resolved_tickets,
+        icon: <CheckCircle size={20} className="text-green-600" />,
+        color: '',
+      },
+      {
+        label: 'Avg Confidence',
+        value: `${kpis.avg_confidence_pct}%`,
+        icon: <TrendingUp size={20} className="text-purple-600" />,
+        color: '',
+      },
+      {
+        label: 'Escalation Rate',
+        value: `${kpis.escalation_rate_pct}%`,
+        icon: <Bell size={20} className="text-red-500" />,
+        color: '',
+      },
+      {
+        label: 'FTFR Estimate',
+        value: `${kpis.ftfr_estimate_pct}%`,
+        icon: <TrendingUp size={20} className="text-teal-600" />,
+        color: '',
+      },
+    ]
     : []
 
   const ticketsByStatus = tickets.reduce<Record<string, ServiceTicket[]>>((acc, ticket) => {
@@ -115,9 +198,25 @@ export default function SupervisorDashboard() {
 
   const inProgressCount = ticketsByStatus.IN_PROGRESS?.length ?? 0
 
+  const escalationTrend = overview?.escalations.map((p) => p.value) ?? []
+  const resolvedTrend = overview?.resolved_tickets.map((p) => p.value) ?? []
+  const confidenceTrend = overview?.confidence_pct.map((p) => p.value) ?? []
+  const approvalTrend = approvalSla?.points.map((p) => p.avg_minutes) ?? []
+  const avgApprovalMinutes = approvalSla?.points.length
+    ? Math.round(approvalSla.points.reduce((sum, p) => sum + p.avg_minutes, 0) / approvalSla.points.length)
+    : 0
+
+  const riskDist = overview?.risk_distribution ?? []
+  const reasonCodes = (hotspots?.top_reason_codes.length
+    ? hotspots.top_reason_codes
+    : (overview?.reason_code_frequency ?? [])).slice(0, 6)
+  const locations = hotspots?.top_locations.slice(0, 4) ?? []
+  const agentRows = agentPerf?.agents.length ? agentPerf.agents : (overview?.agent_performance ?? [])
+  const workflowModes = overview?.workflow_mode_stats ?? []
+  const totalModeRuns = workflowModes.reduce((sum, row) => sum + row.runs, 0)
+
   return (
     <div className="app-shell">
-      {/* Header */}
       <header className="page-header px-6">
         <div>
           <p className="text-xs text-slate-200">Supervisor Dashboard</p>
@@ -144,8 +243,7 @@ export default function SupervisorDashboard() {
         </div>
       </header>
 
-      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 space-y-6">
-        {/* Live escalation alerts */}
+      <div className="content-reveal max-w-6xl mx-auto px-4 py-6 space-y-6">
         {newAlerts.length > 0 && (
           <div className="rounded-xl border-2 border-red-400 bg-red-50 p-4 space-y-2">
             <h2 className="text-sm font-bold text-red-800 flex items-center gap-2">
@@ -180,7 +278,6 @@ export default function SupervisorDashboard() {
           </div>
         )}
 
-        {/* KPI grid */}
         {loading ? (
           <div className="text-center text-gray-400 text-sm py-8">Loading KPIs…</div>
         ) : (
@@ -197,7 +294,133 @@ export default function SupervisorDashboard() {
           </div>
         )}
 
-        {/* Lifecycle pipeline */}
+        <section className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-950 to-slate-900 text-slate-100 p-5 shadow-2xl space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Command Center</p>
+              <h2 className="text-lg font-semibold">AI Operations Intelligence</h2>
+            </div>
+            <div className="inline-flex rounded-lg border border-slate-700 overflow-hidden">
+              {(['24h', '7d', '30d'] as const).map((w) => (
+                <button
+                  key={w}
+                  onClick={() => setAnalyticsWindow(w)}
+                  className={`px-3 py-1.5 text-xs font-semibold ${analyticsWindow === w ? 'bg-slate-200 text-slate-900' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}`}
+                >
+                  {w}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+              <p className="text-xs text-slate-300 font-semibold flex items-center gap-1"><ShieldAlert size={14} /> Escalations</p>
+              <p className="text-2xl font-bold text-rose-300 mt-1">{escalationTrend.reduce((a, b) => a + b, 0)}</p>
+              <Sparkline values={escalationTrend} color="#fb7185" />
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+              <p className="text-xs text-slate-300 font-semibold flex items-center gap-1"><TrendingUp size={14} /> Confidence Trend</p>
+              <p className="text-2xl font-bold text-cyan-300 mt-1">
+                {confidenceTrend.length ? Math.round(confidenceTrend[confidenceTrend.length - 1]) : 0}%
+              </p>
+              <Sparkline values={confidenceTrend} color="#22d3ee" />
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+              <p className="text-xs text-slate-300 font-semibold flex items-center gap-1"><Gauge size={14} /> Approval SLA</p>
+              <p className="text-2xl font-bold text-amber-300 mt-1">{avgApprovalMinutes}m</p>
+              <Sparkline values={approvalTrend} color="#fbbf24" />
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
+              <p className="text-xs text-slate-300 font-semibold flex items-center gap-1"><Activity size={14} /> Resolved Throughput</p>
+              <p className="text-2xl font-bold text-emerald-300 mt-1">{resolvedTrend.reduce((a, b) => a + b, 0)}</p>
+              <Sparkline values={resolvedTrend} color="#4ade80" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 space-y-2">
+              <p className="text-xs text-slate-300 font-semibold">Risk Distribution</p>
+              {riskDist.length === 0 && <p className="text-xs text-slate-500">No risk distribution data yet.</p>}
+              {riskDist.map((row) => {
+                const max = Math.max(...riskDist.map((r) => r.count), 1)
+                const width = Math.round((row.count / max) * 100)
+                return (
+                  <div key={row.name}>
+                    <div className="flex justify-between text-xs text-slate-300">
+                      <span className="uppercase">{row.name}</span>
+                      <span>{row.count}</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                      <div className="h-full rounded-full bg-violet-400" style={{ width: `${width}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 space-y-2">
+              <p className="text-xs text-slate-300 font-semibold">Escalation Hotspots</p>
+              {reasonCodes.length === 0 && <p className="text-xs text-slate-500">No escalation hotspots yet.</p>}
+              {reasonCodes.map((row) => (
+                <div key={row.name} className="flex items-center justify-between text-xs">
+                  <span className="text-slate-300 font-mono truncate pr-2">{row.name}</span>
+                  <span className="text-rose-300 font-semibold">{row.count}</span>
+                </div>
+              ))}
+              {locations.length > 0 && (
+                <>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-500 pt-2 border-t border-slate-800">Top Locations</p>
+                  {locations.map((row) => (
+                    <div key={row.name} className="flex items-center justify-between text-xs">
+                      <span className="text-slate-300 truncate pr-2">{row.name}</span>
+                      <span className="text-cyan-300 font-semibold">{row.count}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3 space-y-2">
+              <p className="text-xs text-slate-300 font-semibold">Workflow Mode Mix</p>
+              {workflowModes.length === 0 && <p className="text-xs text-slate-500">No workflow mode data yet.</p>}
+              {workflowModes.map((mode) => {
+                const pct = totalModeRuns > 0 ? Math.round((mode.runs / totalModeRuns) * 100) : 0
+                return (
+                  <div key={mode.source_mode}>
+                    <div className="flex justify-between text-xs text-slate-300">
+                      <span>{mode.source_mode.toUpperCase()}</span>
+                      <span>{mode.runs} ({pct}%)</span>
+                    </div>
+                    <div className="mt-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                      <div className="h-full rounded-full bg-cyan-400" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+            <p className="text-xs text-slate-300 font-semibold mb-2">Agent Performance (Latency)</p>
+            {agentRows.length === 0 ? (
+              <p className="text-xs text-slate-500">No agent latency data yet.</p>
+            ) : (
+              <div className="space-y-2">
+                {agentRows.map((agent) => (
+                  <div key={agent.agent_name} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-200 font-mono">{agent.agent_name}</span>
+                    <div className="text-right">
+                      <p className="text-slate-300">runs: {agent.runs}</p>
+                      <p className="text-slate-400">p50: {agent.p50_duration_ms ?? 0}ms · p95: {agent.p95_duration_ms ?? 0}ms</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
           <div className="flex items-center justify-between p-4 border-b">
             <div>
@@ -235,7 +458,6 @@ export default function SupervisorDashboard() {
           </div>
         </div>
 
-        {/* Active queue */}
         <div className="bg-white rounded-xl border shadow-sm">
           <div className="flex items-center justify-between p-4 border-b">
             <h2 className="text-sm font-semibold text-gray-800">
@@ -298,7 +520,6 @@ export default function SupervisorDashboard() {
           )}
         </div>
 
-        {/* Pending approvals preview */}
         <div className="bg-white rounded-xl border shadow-sm">
           <div className="flex items-center justify-between p-4 border-b">
             <h2 className="text-sm font-semibold text-gray-700">
@@ -351,7 +572,6 @@ export default function SupervisorDashboard() {
           )}
         </div>
 
-        {/* Nav buttons */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             onClick={() => navigate('/supervisor/escalations')}

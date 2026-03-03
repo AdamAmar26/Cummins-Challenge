@@ -7,6 +7,10 @@ import type {
   PendingApprovalView,
   ApprovalAction,
   KPIs,
+  AnalyticsOverviewResponse,
+  EscalationHotspotsResponse,
+  AgentPerformanceResponse,
+  ApprovalSlaResponse,
 } from '../types'
 
 // Empty string → uses Vite dev-server proxy (vite.config.ts).
@@ -112,6 +116,38 @@ export async function fetchKPIs(): Promise<KPIs> {
 
 export async function fetchWorkflowLatest(ticketId: string): Promise<WorkflowLatestView> {
   const res = await api.get(`/tickets/${ticketId}/workflow/latest`)
+  return res.data
+}
+
+// ---- Analytics ----
+
+export async function fetchAnalyticsOverview(params?: {
+  window?: '24h' | '7d' | '30d'
+  bucket?: 'hour' | 'day'
+}): Promise<AnalyticsOverviewResponse> {
+  const res = await api.get('/analytics/overview', { params })
+  return res.data
+}
+
+export async function fetchEscalationHotspots(params?: {
+  window?: '24h' | '7d' | '30d'
+}): Promise<EscalationHotspotsResponse> {
+  const res = await api.get('/analytics/escalation-hotspots', { params })
+  return res.data
+}
+
+export async function fetchAgentPerformance(params?: {
+  window?: '24h' | '7d' | '30d'
+}): Promise<AgentPerformanceResponse> {
+  const res = await api.get('/analytics/agent-performance', { params })
+  return res.data
+}
+
+export async function fetchApprovalSla(params?: {
+  window?: '24h' | '7d' | '30d'
+  bucket?: 'hour' | 'day'
+}): Promise<ApprovalSlaResponse> {
+  const res = await api.get('/analytics/approval-sla', { params })
   return res.data
 }
 

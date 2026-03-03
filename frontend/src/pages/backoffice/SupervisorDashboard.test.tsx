@@ -114,6 +114,41 @@ describe('SupervisorDashboard', () => {
           },
         ]),
       ),
+      http.get('*/analytics/overview', () =>
+        HttpResponse.json({
+          window: '7d',
+          bucket: 'day',
+          escalations: [{ bucket_start: '2026-03-01T00:00:00Z', value: 2 }],
+          approval_turnaround_minutes: [{ bucket_start: '2026-03-01T00:00:00Z', value: 18 }],
+          confidence_pct: [{ bucket_start: '2026-03-01T00:00:00Z', value: 74 }],
+          resolved_tickets: [{ bucket_start: '2026-03-01T00:00:00Z', value: 1 }],
+          confidence_histogram: [{ label: '60-80', count: 3 }],
+          risk_distribution: [{ name: 'high', count: 1 }, { name: 'medium', count: 2 }],
+          reason_code_frequency: [{ name: 'LOW_CONFIDENCE', count: 1 }],
+          agent_performance: [{ agent_name: 'TriageAgent', runs: 4, p50_duration_ms: 210, p95_duration_ms: 420 }],
+          workflow_mode_stats: [{ source_mode: 'llm', runs: 4 }],
+        }),
+      ),
+      http.get('*/analytics/escalation-hotspots', () =>
+        HttpResponse.json({
+          window: '7d',
+          top_reason_codes: [{ name: 'LOW_CONFIDENCE', count: 2 }],
+          top_locations: [{ name: 'Mine site', count: 1 }],
+        }),
+      ),
+      http.get('*/analytics/agent-performance', () =>
+        HttpResponse.json({
+          window: '7d',
+          agents: [{ agent_name: 'TriageAgent', runs: 4, p50_duration_ms: 210, p95_duration_ms: 420 }],
+        }),
+      ),
+      http.get('*/analytics/approval-sla', () =>
+        HttpResponse.json({
+          window: '7d',
+          bucket: 'day',
+          points: [{ bucket_start: '2026-03-01T00:00:00Z', avg_minutes: 18, breaches: 0, approvals: 1 }],
+        }),
+      ),
     )
 
     localStorage.setItem(
@@ -128,5 +163,6 @@ describe('SupervisorDashboard', () => {
     expect(await screen.findByText('Ticket Lifecycle')).toBeInTheDocument()
     expect(await screen.findByText('ticket-in-progress')).toBeInTheDocument()
     expect(await screen.findByText('Active Ticket Flow (2)')).toBeInTheDocument()
+    expect(await screen.findByText('AI Operations Intelligence')).toBeInTheDocument()
   })
 })

@@ -36,6 +36,14 @@ const COMMON_FAULT_CODES = [
   { code: '227', label: '227 – Sensor Supply Voltage Low' },
 ]
 
+const OIL_LEVEL_OPTIONS = ['normal', 'low', 'critically_low'] as const
+const COOLANT_LEVEL_OPTIONS = ['low', 'normal', 'high'] as const
+const RADIATOR_CAP_OPTIONS = ['normal', 'loose', 'damaged'] as const
+const HOSE_LEAK_OPTIONS = ['none', 'minor', 'major'] as const
+const FAN_BELT_OPTIONS = ['normal', 'loose', 'tight', 'frayed'] as const
+const OIL_COLOR_OPTIONS = ['normal_dark', 'milky', 'foamy'] as const
+const VISIBLE_LEAK_OPTIONS = ['none', 'coolant', 'oil', 'mixed'] as const
+
 export default function NewTicket() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -47,7 +55,19 @@ export default function NewTicket() {
   const [faultCodes, setFaultCodes] = useState<string[]>([])
   const [customCode, setCustomCode] = useState('')
   const [coolantTemp, setCoolantTemp] = useState('')
+  const [oilTemp, setOilTemp] = useState('')
   const [oilLevel, setOilLevel] = useState('')
+  const [coolantLevelVisual, setCoolantLevelVisual] = useState('')
+  const [radiatorCapCondition, setRadiatorCapCondition] = useState('')
+  const [hoseLeakInspection, setHoseLeakInspection] = useState('')
+  const [fanBeltTension, setFanBeltTension] = useState('')
+  const [oilColorCheck, setOilColorCheck] = useState('')
+  const [visibleLeakInspection, setVisibleLeakInspection] = useState('')
+  const [ambientTemp, setAmbientTemp] = useState('')
+  const [batteryVoltage, setBatteryVoltage] = useState('')
+  const [engineHours, setEngineHours] = useState('')
+  const [rpmAtFault, setRpmAtFault] = useState('')
+  const [loadPct, setLoadPct] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,17 +88,60 @@ export default function NewTicket() {
 
   const buildEvidence = () => {
     const ev: Record<string, unknown> = {}
-    if (faultCodes.length > 0) ev.fault_codes = faultCodes
-    if (coolantTemp) ev.coolant_temp_c = parseFloat(coolantTemp)
-    if (oilLevel) ev.oil_level = oilLevel
-    if (notes) ev.technician_notes = notes
+
+    ev.fault_codes = faultCodes
+    ev.fault_codes_from_ecm = faultCodes
+    ev.coolant_temp_c = parseFloat(coolantTemp)
+    ev.engine_coolant_temp_reading = parseFloat(coolantTemp)
+    ev.oil_temp_c = parseFloat(oilTemp)
+    ev.oil_level = oilLevel
+    ev.coolant_level_visual = coolantLevelVisual
+    ev.radiator_cap_condition = radiatorCapCondition
+    ev.hose_leak_inspection = hoseLeakInspection
+    ev.fan_belt_tension = fanBeltTension
+    ev.oil_color_check = oilColorCheck
+    ev.oil_level_and_colour = `${oilLevel}_${oilColorCheck}`
+    ev.visible_leak_inspection = visibleLeakInspection
+    ev.ambient_temp_c = parseFloat(ambientTemp)
+    ev.battery_voltage = parseFloat(batteryVoltage)
+    ev.engine_hours = parseFloat(engineHours)
+    ev.rpm_at_fault = parseFloat(rpmAtFault)
+    ev.load_pct = parseFloat(loadPct)
+    ev.technician_notes = notes.trim()
+
     return ev
   }
 
+  const hasRequiredEvidence = Boolean(
+    issueText.trim()
+      && location
+      && faultCodes.length > 0
+      && coolantTemp
+      && oilTemp
+      && oilLevel
+      && coolantLevelVisual
+      && radiatorCapCondition
+      && hoseLeakInspection
+      && fanBeltTension
+      && oilColorCheck
+      && visibleLeakInspection
+      && ambientTemp
+      && batteryVoltage
+      && engineHours
+      && rpmAtFault
+      && loadPct
+      && notes.trim(),
+  )
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSubmitting(true)
     setError(null)
+    if (!hasRequiredEvidence) {
+      setError('Complete all required fields before submitting the issue.')
+      return
+    }
+
+    setSubmitting(true)
 
     const ticket_id = uuidv4()
     const workflow_id = uuidv4()
@@ -212,7 +275,7 @@ export default function NewTicket() {
         <div className="w-6" />
       </header>
 
-      <form onSubmit={handleSubmit} className="content-reveal max-w-lg mx-auto px-4 py-6 space-y-5">
+      <form onSubmit={handleSubmit} className="content-reveal max-w-3xl mx-auto px-4 py-6 space-y-5">
         {!isOnline && (
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
             ⚡ Offline mode — ticket will be synced when connectivity returns
@@ -234,11 +297,12 @@ export default function NewTicket() {
 
         {/* Location */}
         <div>
-          <label className="label">Location Context</label>
+          <label className="label">Location Context *</label>
           <select
             className="input-field"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
+            required
           >
             <option value="">Select location…</option>
             {LOCATIONS.map((l) => (
@@ -249,7 +313,7 @@ export default function NewTicket() {
 
         {/* Priority */}
         <div>
-          <label className="label">Priority</label>
+          <label className="label">Priority *</label>
           <div className="grid grid-cols-3 gap-2">
             {(['low', 'medium', 'high'] as const).map((p) => (
               <button
@@ -275,10 +339,13 @@ export default function NewTicket() {
         {/* Evidence section */}
         <div className="card space-y-4">
           <h3 className="text-sm font-semibold text-gray-700">Evidence Collection</h3>
+          <p className="text-xs text-gray-500">
+            All evidence fields are required so AI confidence and risk scoring can vary accurately by situation.
+          </p>
 
           {/* Fault codes */}
           <div>
-            <label className="label">Fault Codes (ECM)</label>
+            <label className="label">Fault Codes (ECM) *</label>
             <div className="grid grid-cols-1 gap-1.5 mb-2">
               {COMMON_FAULT_CODES.map(({ code, label }) => (
                 <label key={code} className="flex items-center gap-2 text-sm cursor-pointer">
@@ -322,40 +389,214 @@ export default function NewTicket() {
           </div>
 
           {/* Sensor readings */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="label">Coolant Temp (°C)</label>
+              <label className="label">Coolant Temp (°C) *</label>
               <input
                 type="number"
                 className="input-field"
                 placeholder="e.g. 105"
                 value={coolantTemp}
                 onChange={(e) => setCoolantTemp(e.target.value)}
+                min={-40}
+                max={200}
+                step="0.1"
+                required
               />
             </div>
             <div>
-              <label className="label">Oil Level</label>
+              <label className="label">Oil Temp (°C) *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 126"
+                value={oilTemp}
+                onChange={(e) => setOilTemp(e.target.value)}
+                min={-40}
+                max={220}
+                step="0.1"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Oil Level *</label>
               <select
                 className="input-field"
                 value={oilLevel}
                 onChange={(e) => setOilLevel(e.target.value)}
+                required
               >
-                <option value="">Unknown</option>
-                <option value="normal">Normal</option>
-                <option value="low">Low</option>
-                <option value="critically_low">Critically Low</option>
+                <option value="">Select oil level…</option>
+                {OIL_LEVEL_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt.replace(/_/g, ' ')}</option>
+                ))}
               </select>
+            </div>
+            <div>
+              <label className="label">Coolant Level (Visual) *</label>
+              <select
+                className="input-field"
+                value={coolantLevelVisual}
+                onChange={(e) => setCoolantLevelVisual(e.target.value)}
+                required
+              >
+                <option value="">Select coolant level…</option>
+                {COOLANT_LEVEL_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Radiator Cap Condition *</label>
+              <select
+                className="input-field"
+                value={radiatorCapCondition}
+                onChange={(e) => setRadiatorCapCondition(e.target.value)}
+                required
+              >
+                <option value="">Select cap condition…</option>
+                {RADIATOR_CAP_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Hose Leak Inspection *</label>
+              <select
+                className="input-field"
+                value={hoseLeakInspection}
+                onChange={(e) => setHoseLeakInspection(e.target.value)}
+                required
+              >
+                <option value="">Select hose result…</option>
+                {HOSE_LEAK_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Fan Belt Tension *</label>
+              <select
+                className="input-field"
+                value={fanBeltTension}
+                onChange={(e) => setFanBeltTension(e.target.value)}
+                required
+              >
+                <option value="">Select belt condition…</option>
+                {FAN_BELT_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Oil Color Check *</label>
+              <select
+                className="input-field"
+                value={oilColorCheck}
+                onChange={(e) => setOilColorCheck(e.target.value)}
+                required
+              >
+                <option value="">Select oil color/texture…</option>
+                {OIL_COLOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt.replace(/_/g, ' ')}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Visible Leak Type *</label>
+              <select
+                className="input-field"
+                value={visibleLeakInspection}
+                onChange={(e) => setVisibleLeakInspection(e.target.value)}
+                required
+              >
+                <option value="">Select leak observation…</option>
+                {VISIBLE_LEAK_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">Ambient Temp (°C) *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 32"
+                value={ambientTemp}
+                onChange={(e) => setAmbientTemp(e.target.value)}
+                min={-50}
+                max={70}
+                step="0.1"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Battery Voltage *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 24.2"
+                value={batteryVoltage}
+                onChange={(e) => setBatteryVoltage(e.target.value)}
+                min={0}
+                max={60}
+                step="0.1"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">Engine Hours *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 3200"
+                value={engineHours}
+                onChange={(e) => setEngineHours(e.target.value)}
+                min={0}
+                max={200000}
+                step="1"
+                required
+              />
+            </div>
+            <div>
+              <label className="label">RPM At Fault *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 1800"
+                value={rpmAtFault}
+                onChange={(e) => setRpmAtFault(e.target.value)}
+                min={0}
+                max={5000}
+                step="1"
+                required
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label">Engine Load (%) *</label>
+              <input
+                type="number"
+                className="input-field"
+                placeholder="e.g. 78"
+                value={loadPct}
+                onChange={(e) => setLoadPct(e.target.value)}
+                min={0}
+                max={100}
+                step="1"
+                required
+              />
             </div>
           </div>
 
           <div>
-            <label className="label">Additional Notes</label>
+            <label className="label">Additional Notes *</label>
             <textarea
               className="input-field resize-none"
               rows={2}
               placeholder="Any other observations…"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              required
             />
           </div>
         </div>
@@ -368,7 +609,7 @@ export default function NewTicket() {
 
         <button
           type="submit"
-          disabled={submitting || !issueText.trim()}
+          disabled={submitting || !hasRequiredEvidence}
           className="btn-primary w-full py-3 text-base"
         >
           {submitting ? (

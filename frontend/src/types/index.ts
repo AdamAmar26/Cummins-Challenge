@@ -164,6 +164,71 @@ export interface KPIs {
   ftfr_estimate_pct: number
 }
 
+export interface TimeSeriesPoint {
+  bucket_start: string
+  value: number
+}
+
+export interface ConfidenceBin {
+  label: string
+  count: number
+}
+
+export interface NamedCount {
+  name: string
+  count: number
+}
+
+export interface AgentPerformanceRow {
+  agent_name: string
+  runs: number
+  p50_duration_ms?: number | null
+  p95_duration_ms?: number | null
+}
+
+export interface WorkflowModeStats {
+  source_mode: string
+  runs: number
+}
+
+export interface AnalyticsOverviewResponse {
+  window: string
+  bucket: string
+  escalations: TimeSeriesPoint[]
+  approval_turnaround_minutes: TimeSeriesPoint[]
+  confidence_pct: TimeSeriesPoint[]
+  resolved_tickets: TimeSeriesPoint[]
+  confidence_histogram: ConfidenceBin[]
+  risk_distribution: NamedCount[]
+  reason_code_frequency: NamedCount[]
+  agent_performance: AgentPerformanceRow[]
+  workflow_mode_stats: WorkflowModeStats[]
+}
+
+export interface EscalationHotspotsResponse {
+  window: string
+  top_reason_codes: NamedCount[]
+  top_locations: NamedCount[]
+}
+
+export interface AgentPerformanceResponse {
+  window: string
+  agents: AgentPerformanceRow[]
+}
+
+export interface ApprovalSlaPoint {
+  bucket_start: string
+  avg_minutes: number
+  breaches: number
+  approvals: number
+}
+
+export interface ApprovalSlaResponse {
+  window: string
+  bucket: string
+  points: ApprovalSlaPoint[]
+}
+
 // ---- WebSocket message types ----
 
 export interface WsEscalationMsg {
