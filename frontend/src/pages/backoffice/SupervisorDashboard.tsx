@@ -270,7 +270,6 @@ export default function SupervisorDashboard() {
         </div>
       </header>
 
-      <div className="content-reveal max-w-6xl mx-auto px-4 py-6 space-y-6">
       <div className="content-reveal max-w-6xl mx-auto px-4 py-6 pb-24 space-y-6">
         {newAlerts.length > 0 && (
           <div className="rounded-xl border-2 border-red-400 bg-red-50 p-4 space-y-2">
