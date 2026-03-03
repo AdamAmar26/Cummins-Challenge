@@ -7,7 +7,7 @@ import { renderWithProviders } from '../../test/renderWithProviders'
 import { server } from '../../test/server'
 
 vi.mock('../../hooks/useWebSocket', () => ({
-  useWebSocket: () => undefined,
+  useWebSocket: () => false,
 }))
 
 describe('SupervisorDashboard', () => {
@@ -164,5 +164,6 @@ describe('SupervisorDashboard', () => {
     expect(await screen.findByText('ticket-in-progress')).toBeInTheDocument()
     expect(await screen.findByText('Active Ticket Flow (2)')).toBeInTheDocument()
     expect(await screen.findByText('AI Operations Intelligence')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /open live theater/i })).toBeInTheDocument()
   })
 })

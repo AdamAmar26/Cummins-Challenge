@@ -56,6 +56,47 @@ def test_workflow_telemetry_and_timeline_endpoints(client, monkeypatch):
     status = client.get("/workflows/wf-telemetry-1/status")
     assert status.status_code == 200
     assert status.json()["state"] in {"completed", "running"}
+    assert status.json()["eta_seconds"] is not None
+
+
+def test_workflow_events_broadcasted_for_each_stage(client, monkeypatch):
+    _patch_fast_agents(monkeypatch, confidence=0.91, risk="low")
+    sent: list[tuple[str, dict]] = []
+
+    async def _capture(role: str, message: dict):
+        sent.append((role, message))
+
+    monkeypatch.setattr("app.main.ws_manager.broadcast_to_role", _capture)
+    run = client.post("/workflow/run", json=_ticket_payload("broadcast-1", "wf-broadcast-1"))
+    assert run.status_code == 200
+
+    event_frames = [
+        msg for role, msg in sent
+        if role == "supervisor" and msg.get("type") == "WORKFLOW_EVENT"
+    ]
+    event_types = [frame["event"]["event_type"] for frame in event_frames]
+    assert "WORKFLOW_STARTED" in event_types
+    assert "AGENT_STARTED" in event_types
+    assert "AGENT_COMPLETED" in event_types
+    assert "WORKFLOW_COMPLETED" in event_types
+
+
+def test_workflow_events_incremental_replay_after_event_id(client, monkeypatch):
+    _patch_fast_agents(monkeypatch, confidence=0.83, risk="low")
+    run = client.post("/workflow/run", json=_ticket_payload("replay-1", "wf-replay-1"))
+    assert run.status_code == 200
+
+    full = client.get("/workflows/wf-replay-1/events")
+    assert full.status_code == 200
+    all_events = full.json()
+    assert len(all_events) >= 4
+
+    pivot = all_events[1]["event_id"]
+    replay = client.get(f"/workflows/wf-replay-1/events?after_event_id={pivot}&limit=100")
+    assert replay.status_code == 200
+    replay_events = replay.json()
+    assert replay_events
+    assert all(evt["event_id"] > pivot for evt in replay_events)
 
 
 def test_pending_approval_intel_ranking(client, monkeypatch):
@@ -143,10 +184,34 @@ def test_fallback_mode_toggle_and_workflow(client, monkeypatch):
 
     events = client.get("/workflows/wf-fallback-1/events")
     assert events.status_code == 200
-    completed = [e for e in events.json() if e["event_type"] == "WORKFLOW_COMPLETED"]
+    rows = events.json()
+    completed = [e for e in rows if e["event_type"] == "WORKFLOW_COMPLETED"]
     assert completed
     assert completed[-1]["payload"]["source_mode"] == "fallback"
+    assert any(e["event_type"] == "FALLBACK_ENGAGED" for e in rows)
 
     disable = client.post("/demo/fallback/disable")
     assert disable.status_code == 200
     assert disable.json()["fallback_mode_enabled"] is False
+
+
+def test_existing_escalation_ws_contract_unchanged(client, monkeypatch):
+    _patch_fast_agents(monkeypatch, confidence=0.31, risk="high")
+    sent: list[tuple[str, dict]] = []
+
+    async def _capture(role: str, message: dict):
+        sent.append((role, message))
+
+    monkeypatch.setattr("app.main.ws_manager.broadcast_to_role", _capture)
+    run = client.post("/workflow/run", json=_ticket_payload("esc-contract-1", "wf-esc-contract-1"))
+    assert run.status_code == 200
+    assert run.json()["status"] == "PENDING_APPROVAL"
+
+    escalation_frames = [
+        msg for role, msg in sent
+        if role == "supervisor" and msg.get("type") == "ESCALATION_REQUIRED"
+    ]
+    assert escalation_frames
+    frame = escalation_frames[0]
+    assert frame["ticket_id"] == "esc-contract-1"
+    assert "reason_codes" in frame

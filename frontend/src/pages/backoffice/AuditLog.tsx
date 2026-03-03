@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Download, Search, ChevronDown, ChevronUp } from 'lucide-react'
 import { fetchLogs } from '../../services/api'
+import { SupervisorTabBar } from '../../components/SupervisorTabBar'
 import type { DecisionLog } from '../../types'
 
 const AGENT_NAMES = ['', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
@@ -97,7 +98,7 @@ export default function AuditLog() {
         </button>
       </header>
 
-      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 space-y-4">
+      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 pb-24 space-y-4">
         {/* Filters */}
         <div className="bg-white rounded-xl border p-4 shadow-sm">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -265,6 +266,7 @@ export default function AuditLog() {
           </div>
         )}
       </div>
+      <SupervisorTabBar />
     </div>
   )
 }

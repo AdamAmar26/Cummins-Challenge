@@ -1,6 +1,7 @@
 // ---- Shared domain types ----
 
 export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown'
+export type SourceMode = 'llm' | 'fallback'
 export type TicketStatus =
   | 'DRAFT'
   | 'COLLECTING_EVIDENCE'
@@ -59,6 +60,7 @@ export interface WorkflowResult {
   escalation: EscalationOutput
   status: string
   next_action: string
+  source_mode?: SourceMode
 }
 
 export interface ServiceTicket {
@@ -152,6 +154,43 @@ export interface WorkflowLatestView {
   last_decision_timestamp?: string | null
   approvals_summary: ApprovalSummary
   approvals: ApprovalRecord[]
+}
+
+export interface WorkflowEventView {
+  event_id: number
+  workflow_id: string
+  ticket_id: string
+  event_type: string
+  agent_name?: string | null
+  stage: string
+  timestamp: string
+  started_at?: string | null
+  ended_at?: string | null
+  duration_ms?: number | null
+  confidence?: number | null
+  risk_level?: RiskLevel | null
+  reason_codes: string[]
+  payload: Record<string, unknown>
+}
+
+export interface WorkflowTimelineResponse {
+  workflow_id: string
+  ticket_id: string
+  events: WorkflowEventView[]
+}
+
+export type WorkflowState = 'running' | 'completed' | 'failed'
+
+export interface WorkflowStatusResponse {
+  workflow_id: string
+  ticket_id: string
+  current_stage: string
+  last_event_type: string
+  state: WorkflowState
+  started_at?: string | null
+  updated_at?: string | null
+  duration_ms?: number | null
+  eta_seconds?: number | null
 }
 
 export interface KPIs {
@@ -253,7 +292,14 @@ export interface WsApprovalMsg {
   timestamp: string
 }
 
-export type WsMessage = WsEscalationMsg | WsApprovalMsg | { type: string }
+export interface WsWorkflowEventMsg {
+  type: 'WORKFLOW_EVENT'
+  event: WorkflowEventView
+  source_mode: SourceMode
+  workflow_state: WorkflowState
+}
+
+export type WsMessage = WsEscalationMsg | WsApprovalMsg | WsWorkflowEventMsg | { type: string }
 
 // ---- Offline / Sync types ----
 

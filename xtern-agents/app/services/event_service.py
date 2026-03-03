@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.db.models import WorkflowEvent
 from app.schemas.events import WorkflowEventView, WorkflowStatusResponse
 
+_ETA_STAGE_SEQUENCE = ("knowledge", "evidence", "triage")
+
 
 def emit_workflow_event(
     db: Session,
@@ -27,7 +29,9 @@ def emit_workflow_event(
     reason_codes: list[str] | None = None,
     payload: dict[str, Any] | None = None,
 ) -> WorkflowEvent:
-    ts = started_at or datetime.now(timezone.utc)
+    # Use event completion time when available so timeline ordering reflects
+    # the actual progression of a workflow.
+    ts = ended_at or started_at or datetime.now(timezone.utc)
     entry = WorkflowEvent(
         workflow_id=workflow_id,
         ticket_id=ticket_id,
@@ -75,11 +79,21 @@ def row_to_event_view(row: WorkflowEvent) -> WorkflowEventView:
     )
 
 
-def get_workflow_events(db: Session, workflow_id: str) -> list[WorkflowEventView]:
+def get_workflow_events(
+    db: Session,
+    workflow_id: str,
+    *,
+    after_event_id: int | None = None,
+    limit: int = 200,
+) -> list[WorkflowEventView]:
+    bounded_limit = max(1, min(limit, 1000))
+    query = db.query(WorkflowEvent).filter(WorkflowEvent.workflow_id == workflow_id)
+    if after_event_id is not None:
+        query = query.filter(WorkflowEvent.id > after_event_id)
     rows = (
-        db.query(WorkflowEvent)
-        .filter(WorkflowEvent.workflow_id == workflow_id)
+        query
         .order_by(WorkflowEvent.timestamp.asc(), WorkflowEvent.id.asc())
+        .limit(bounded_limit)
         .all()
     )
     return [row_to_event_view(r) for r in rows]
@@ -95,6 +109,54 @@ def latest_workflow_id_for_ticket(db: Session, ticket_id: str) -> str | None:
     if row:
         return row[0]
     return None
+
+
+def _estimate_remaining_eta_seconds(
+    db: Session,
+    *,
+    current_stage: str,
+    last_event_type: str,
+) -> int | None:
+    rows = (
+        db.query(WorkflowEvent.stage, WorkflowEvent.duration_ms)
+        .filter(WorkflowEvent.event_type == "AGENT_COMPLETED")
+        .filter(WorkflowEvent.duration_ms.isnot(None))
+        .filter(WorkflowEvent.stage.in_(_ETA_STAGE_SEQUENCE))
+        .order_by(desc(WorkflowEvent.timestamp), desc(WorkflowEvent.id))
+        .limit(300)
+        .all()
+    )
+    if not rows:
+        return None
+
+    totals: dict[str, int] = {}
+    counts: dict[str, int] = {}
+    for stage, duration_ms in rows:
+        if not stage or duration_ms is None:
+            continue
+        totals[stage] = totals.get(stage, 0) + int(duration_ms)
+        counts[stage] = counts.get(stage, 0) + 1
+
+    if not totals:
+        return None
+
+    avg_by_stage = {stage: totals[stage] / counts[stage] for stage in totals}
+
+    if current_stage == "workflow":
+        remaining = list(_ETA_STAGE_SEQUENCE)
+    elif current_stage in _ETA_STAGE_SEQUENCE:
+        idx = _ETA_STAGE_SEQUENCE.index(current_stage)
+        remaining = list(_ETA_STAGE_SEQUENCE[idx + 1:]) if last_event_type == "AGENT_COMPLETED" else list(_ETA_STAGE_SEQUENCE[idx:])
+    else:
+        remaining = []
+
+    if not remaining:
+        return None
+
+    eta_ms = sum(avg_by_stage.get(stage, 0) for stage in remaining)
+    if eta_ms <= 0:
+        return None
+    return int(eta_ms / 1000)
 
 
 def get_workflow_status(db: Session, workflow_id: str) -> WorkflowStatusResponse | None:
@@ -121,6 +183,12 @@ def get_workflow_status(db: Session, workflow_id: str) -> WorkflowStatusResponse
     elif first.started_at:
         duration_ms = int((datetime.now(timezone.utc) - first.started_at).total_seconds() * 1000)
 
+    eta_seconds = 0 if state in {"completed", "failed"} else _estimate_remaining_eta_seconds(
+        db,
+        current_stage=last.stage,
+        last_event_type=last.event_type,
+    )
+
     return WorkflowStatusResponse(
         workflow_id=workflow_id,
         ticket_id=last.ticket_id,
@@ -130,7 +198,7 @@ def get_workflow_status(db: Session, workflow_id: str) -> WorkflowStatusResponse
         started_at=first.started_at or first.timestamp,
         updated_at=last.ended_at or last.timestamp,
         duration_ms=duration_ms,
-        eta_seconds=None,
+        eta_seconds=eta_seconds,
     )
 
 

@@ -1,9 +1,14 @@
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
+import { vi } from 'vitest'
 
 import TicketDetail from './TicketDetail'
 import { renderWithRoute } from '../../test/renderWithProviders'
 import { server } from '../../test/server'
+
+vi.mock('../../hooks/useWebSocket', () => ({
+  useWebSocket: () => false,
+}))
 
 describe('TicketDetail', () => {
   it('loads latest workflow outputs and shows evidence suggestions after refresh', async () => {
@@ -69,11 +74,51 @@ describe('TicketDetail', () => {
           approvals: [],
         }),
       ),
+      http.get('*/tickets/ticket-123/workflow/timeline', () =>
+        HttpResponse.json({
+          workflow_id: 'wf-123',
+          ticket_id: 'ticket-123',
+          events: [
+            {
+              event_id: 1,
+              workflow_id: 'wf-123',
+              ticket_id: 'ticket-123',
+              event_type: 'WORKFLOW_STARTED',
+              stage: 'workflow',
+              timestamp: '2026-03-03T00:00:00Z',
+              started_at: '2026-03-03T00:00:00Z',
+              ended_at: null,
+              duration_ms: null,
+              confidence: null,
+              risk_level: null,
+              reason_codes: [],
+              payload: { source_mode: 'llm' },
+            },
+            {
+              event_id: 2,
+              workflow_id: 'wf-123',
+              ticket_id: 'ticket-123',
+              event_type: 'AGENT_COMPLETED',
+              stage: 'triage',
+              timestamp: '2026-03-03T00:01:00Z',
+              started_at: null,
+              ended_at: null,
+              duration_ms: 45000,
+              confidence: 0.76,
+              risk_level: 'medium',
+              reason_codes: [],
+              payload: { source_mode: 'llm' },
+            },
+          ],
+        }),
+      ),
     )
 
     renderWithRoute(<TicketDetail />, '/field/ticket/:ticketId', '/field/ticket/ticket-123')
 
     expect(await screen.findByText('Evidence Still Needed')).toBeInTheDocument()
     expect(await screen.findByText('coolant level visual')).toBeInTheDocument()
+    expect(await screen.findByText('Live Workflow')).toBeInTheDocument()
+    expect(await screen.findByText('AGENT COMPLETED')).toBeInTheDocument()
   })
 })

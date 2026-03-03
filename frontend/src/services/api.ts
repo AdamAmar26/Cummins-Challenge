@@ -3,6 +3,9 @@ import type {
   ServiceTicket,
   TicketDetail,
   WorkflowLatestView,
+  WorkflowEventView,
+  WorkflowStatusResponse,
+  WorkflowTimelineResponse,
   WorkflowResult,
   PendingApprovalView,
   ApprovalAction,
@@ -116,6 +119,24 @@ export async function fetchKPIs(): Promise<KPIs> {
 
 export async function fetchWorkflowLatest(ticketId: string): Promise<WorkflowLatestView> {
   const res = await api.get(`/tickets/${ticketId}/workflow/latest`)
+  return res.data
+}
+
+export async function fetchTicketWorkflowTimeline(ticketId: string): Promise<WorkflowTimelineResponse> {
+  const res = await api.get(`/tickets/${ticketId}/workflow/timeline`)
+  return res.data
+}
+
+export async function fetchWorkflowEvents(
+  workflowId: string,
+  params?: { after_event_id?: number; limit?: number },
+): Promise<WorkflowEventView[]> {
+  const res = await api.get(`/workflows/${workflowId}/events`, { params })
+  return res.data
+}
+
+export async function fetchWorkflowStatus(workflowId: string): Promise<WorkflowStatusResponse> {
+  const res = await api.get(`/workflows/${workflowId}/status`)
   return res.data
 }
 

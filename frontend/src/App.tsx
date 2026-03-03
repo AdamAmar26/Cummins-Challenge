@@ -15,6 +15,7 @@ import EscalationWait from './pages/field/EscalationWait'
 import SupervisorDashboard from './pages/backoffice/SupervisorDashboard'
 import EscalationQueue from './pages/backoffice/EscalationQueue'
 import AuditLog from './pages/backoffice/AuditLog'
+import LiveOpsTheater from './pages/backoffice/LiveOpsTheater'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user } = useAuth()
@@ -102,6 +103,14 @@ export default function App() {
           element={
             <RequireRole role="supervisor">
               <AuditLog />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/supervisor/live"
+          element={
+            <RequireRole role="supervisor">
+              <LiveOpsTheater />
             </RequireRole>
           }
         />

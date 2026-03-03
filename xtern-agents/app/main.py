@@ -68,6 +68,7 @@ from app.services.event_service import (
     get_workflow_status,
     latest_workflow_id_for_ticket,
     recent_workflow_completion_metrics,
+    row_to_event_view,
 )
 from app.services.fallback_workflow import build_fallback_evidence, build_fallback_triage
 from app.services.logger import log_decision
@@ -240,6 +241,71 @@ def _build_pending_approval_views(db: Session) -> list[PendingApprovalView]:
 
 def _duration_ms(start: datetime, end: datetime) -> int:
     return max(0, int((end - start).total_seconds() * 1000))
+
+
+def _workflow_state_from_event(event_type: str) -> str:
+    if event_type == "WORKFLOW_COMPLETED":
+        return "completed"
+    if event_type == "AGENT_FAILED":
+        return "failed"
+    return "running"
+
+
+def _resolve_source_mode(
+    payload: dict | None,
+    event_type: str,
+) -> str:
+    if payload:
+        raw_mode = payload.get("source_mode")
+        if raw_mode in {"llm", "fallback"}:
+            return str(raw_mode)
+    if event_type == "FALLBACK_ENGAGED":
+        return "fallback"
+    return "fallback" if FALLBACK_MODE_ENABLED else "llm"
+
+
+async def emit_and_broadcast_workflow_event(
+    db: Session,
+    *,
+    workflow_id: str,
+    ticket_id: str,
+    event_type: str,
+    stage: str,
+    agent_name: str | None = None,
+    started_at: datetime | None = None,
+    ended_at: datetime | None = None,
+    duration_ms: int | None = None,
+    confidence: float | None = None,
+    risk_level: str | None = None,
+    reason_codes: list[str] | None = None,
+    payload: dict | None = None,
+):
+    row = emit_workflow_event(
+        db,
+        workflow_id=workflow_id,
+        ticket_id=ticket_id,
+        event_type=event_type,
+        stage=stage,
+        agent_name=agent_name,
+        started_at=started_at,
+        ended_at=ended_at,
+        duration_ms=duration_ms,
+        confidence=confidence,
+        risk_level=risk_level,
+        reason_codes=reason_codes,
+        payload=payload,
+    )
+    event = row_to_event_view(row)
+    source_mode = _resolve_source_mode(event.payload, event_type)
+    frame = {
+        "type": "WORKFLOW_EVENT",
+        "event": event.model_dump(mode="json"),
+        "source_mode": source_mode,
+        "workflow_state": _workflow_state_from_event(event_type),
+    }
+    await ws_manager.broadcast_to_role("supervisor", frame)
+    await ws_manager.broadcast_to_role("tech", frame)
+    return row
 
 
 # ---------------------------------------------------------------------------
@@ -432,9 +498,17 @@ def get_ticket_workflow_latest(ticket_id: str, db: Session = Depends(get_db)):
 
 
 @app.get("/workflows/{workflow_id}/events", response_model=list[WorkflowEventView])
-def workflow_events(workflow_id: str, db: Session = Depends(get_db)):
-    events = get_workflow_events(db, workflow_id)
+def workflow_events(
+    workflow_id: str,
+    after_event_id: int | None = Query(None, ge=1),
+    limit: int = Query(200, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    events = get_workflow_events(db, workflow_id, after_event_id=after_event_id, limit=limit)
     if not events:
+        exists = db.query(WorkflowEvent.id).filter(WorkflowEvent.workflow_id == workflow_id).first()
+        if exists:
+            return []
         raise HTTPException(status_code=404, detail="Workflow not found")
     return events
 
@@ -739,7 +813,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
 
         workflow_started = datetime.now(timezone.utc)
         source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
-        emit_workflow_event(
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=db_ticket.workflow_id,
             ticket_id=ticket_id,
@@ -748,6 +822,19 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
             started_at=workflow_started,
             payload={"source_mode": source_mode, "offline_synced": True},
         )
+        if FALLBACK_MODE_ENABLED:
+            await emit_and_broadcast_workflow_event(
+                db,
+                workflow_id=db_ticket.workflow_id,
+                ticket_id=ticket_id,
+                event_type="FALLBACK_ENGAGED",
+                stage="workflow",
+                payload={
+                    "source_mode": "fallback",
+                    "reason": "DEMO_FALLBACK_MODE_ENABLED",
+                    "offline_synced": True,
+                },
+            )
 
         try:
             synthetic_ticket = Ticket(
@@ -765,7 +852,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     fault_codes_in_evidence = [str(c) for c in raw_codes]
 
             k_start = datetime.now(timezone.utc)
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -784,7 +871,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 input_obj={"fault_codes": fault_codes_in_evidence},
                 output_obj=knowledge_out.model_dump(),
             )
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -798,7 +885,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
             )
 
             e_start = datetime.now(timezone.utc)
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -829,7 +916,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 input_obj=synthetic_ticket.model_dump(),
                 output_obj=evidence_out.model_dump(),
             )
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -843,7 +930,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
             )
 
             t_start = datetime.now(timezone.utc)
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -874,7 +961,21 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
 
             if llm_failed:
                 t_fail = datetime.now(timezone.utc)
-                emit_workflow_event(
+                await emit_and_broadcast_workflow_event(
+                    db,
+                    workflow_id=db_ticket.workflow_id,
+                    ticket_id=ticket_id,
+                    event_type="FALLBACK_ENGAGED",
+                    stage="triage",
+                    agent_name="TriageAgent",
+                    started_at=t_fail,
+                    payload={
+                        "source_mode": "fallback",
+                        "reason": "LLM_UNAVAILABLE",
+                        "offline_synced": True,
+                    },
+                )
+                await emit_and_broadcast_workflow_event(
                     db,
                     workflow_id=db_ticket.workflow_id,
                     ticket_id=ticket_id,
@@ -884,7 +985,11 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     started_at=t_start,
                     ended_at=t_fail,
                     duration_ms=_duration_ms(t_start, t_fail),
-                    payload={"error": "LLM_UNAVAILABLE"},
+                    payload={
+                        "error_code": "LLM_UNAVAILABLE",
+                        "error": "Ollama triage call failed",
+                        "source_mode": "fallback",
+                    },
                 )
                 esc = make_llm_unavailable_escalation()
                 esc_log = log_decision(
@@ -898,7 +1003,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     escalation_required=True,
                     status="pending_approval",
                 )
-                emit_workflow_event(
+                await emit_and_broadcast_workflow_event(
                     db,
                     workflow_id=db_ticket.workflow_id,
                     ticket_id=ticket_id,
@@ -926,7 +1031,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     "offline_synced": True,
                 })
                 ended = datetime.now(timezone.utc)
-                emit_workflow_event(
+                await emit_and_broadcast_workflow_event(
                     db,
                     workflow_id=db_ticket.workflow_id,
                     ticket_id=ticket_id,
@@ -935,12 +1040,12 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                     started_at=workflow_started,
                     ended_at=ended,
                     duration_ms=_duration_ms(workflow_started, ended),
-                    payload={"status": "PENDING_APPROVAL", "source_mode": "llm", "reason": "LLM_UNAVAILABLE"},
+                    payload={"status": "PENDING_APPROVAL", "source_mode": "fallback", "reason": "LLM_UNAVAILABLE"},
                 )
                 workflow_results[ticket_id] = {
                     "status": "PENDING_APPROVAL",
                     "reason": "LLM_UNAVAILABLE",
-                    "source_mode": "llm",
+                    "source_mode": "fallback",
                 }
                 continue
 
@@ -954,7 +1059,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 output_obj=triage_out.model_dump(),
                 confidence=triage_out.confidence,
             )
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -983,7 +1088,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
             )
 
             if esc.escalation_required:
-                emit_workflow_event(
+                await emit_and_broadcast_workflow_event(
                     db,
                     workflow_id=db_ticket.workflow_id,
                     ticket_id=ticket_id,
@@ -1017,7 +1122,10 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 workflow_status = "IN_PROGRESS"
 
             ended = datetime.now(timezone.utc)
-            emit_workflow_event(
+            completion_payload = {"status": workflow_status, "source_mode": source_mode}
+            if source_mode == "fallback":
+                completion_payload["reason"] = "DEMO_FALLBACK_MODE_ENABLED"
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -1029,7 +1137,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 confidence=triage_out.confidence,
                 risk_level=triage_out.risk_level,
                 reason_codes=esc.reason_codes,
-                payload={"status": workflow_status, "source_mode": source_mode},
+                payload=completion_payload,
             )
             workflow_results[ticket_id] = {
                 "status": workflow_status,
@@ -1040,7 +1148,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
 
         except Exception as exc:
             failed_at = datetime.now(timezone.utc)
-            emit_workflow_event(
+            await emit_and_broadcast_workflow_event(
                 db,
                 workflow_id=db_ticket.workflow_id,
                 ticket_id=ticket_id,
@@ -1050,7 +1158,7 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
                 started_at=workflow_started,
                 ended_at=failed_at,
                 duration_ms=_duration_ms(workflow_started, failed_at),
-                payload={"error": str(exc)},
+                payload={"error_code": "WORKFLOW_ERROR", "error": str(exc)},
             )
             workflow_results[ticket_id] = {"status": "WORKFLOW_ERROR", "error": str(exc)}
 
@@ -1130,7 +1238,7 @@ def escalate(ticket: Ticket, db: Session = Depends(get_db)):
 async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     workflow_started = datetime.now(timezone.utc)
     source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1139,6 +1247,15 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         started_at=workflow_started,
         payload={"source_mode": source_mode, "offline_synced": False},
     )
+    if FALLBACK_MODE_ENABLED:
+        await emit_and_broadcast_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="FALLBACK_ENGAGED",
+            stage="workflow",
+            payload={"source_mode": "fallback", "reason": "DEMO_FALLBACK_MODE_ENABLED"},
+        )
 
     # Upsert service ticket record
     db_ticket = (
@@ -1172,7 +1289,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             fault_codes_in_evidence = [c.strip() for c in raw_codes.split(",") if c.strip()]
 
     k_start = datetime.now(timezone.utc)
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1191,7 +1308,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         input_obj={"fault_codes": fault_codes_in_evidence},
         output_obj=knowledge_out.model_dump(),
     )
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1206,7 +1323,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
 
     # 1) Evidence Agent
     e_start = datetime.now(timezone.utc)
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1237,7 +1354,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         input_obj=ticket.model_dump(),
         output_obj=evidence_out.model_dump(),
     )
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1252,7 +1369,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
 
     # 2) Triage Agent
     t_start = datetime.now(timezone.utc)
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1283,7 +1400,17 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
 
     if llm_failed:
         t_fail = datetime.now(timezone.utc)
-        emit_workflow_event(
+        await emit_and_broadcast_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="FALLBACK_ENGAGED",
+            stage="triage",
+            agent_name="TriageAgent",
+            started_at=t_fail,
+            payload={"source_mode": "fallback", "reason": "LLM_UNAVAILABLE"},
+        )
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=ticket.workflow_id,
             ticket_id=ticket.ticket_id,
@@ -1293,7 +1420,11 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             started_at=t_start,
             ended_at=t_fail,
             duration_ms=_duration_ms(t_start, t_fail),
-            payload={"error": "LLM_UNAVAILABLE"},
+            payload={
+                "error_code": "LLM_UNAVAILABLE",
+                "error": "Ollama triage call failed",
+                "source_mode": "fallback",
+            },
         )
         esc = make_llm_unavailable_escalation()
         esc_log = log_decision(
@@ -1307,7 +1438,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             escalation_required=True,
             status="pending_approval",
         )
-        emit_workflow_event(
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=ticket.workflow_id,
             ticket_id=ticket.ticket_id,
@@ -1337,7 +1468,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             },
         )
         ended = datetime.now(timezone.utc)
-        emit_workflow_event(
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=ticket.workflow_id,
             ticket_id=ticket.ticket_id,
@@ -1346,7 +1477,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             started_at=workflow_started,
             ended_at=ended,
             duration_ms=_duration_ms(workflow_started, ended),
-            payload={"status": "PENDING_APPROVAL", "source_mode": "llm", "reason": "LLM_UNAVAILABLE"},
+            payload={"status": "PENDING_APPROVAL", "source_mode": "fallback", "reason": "LLM_UNAVAILABLE"},
         )
         raise HTTPException(
             status_code=503,
@@ -1368,7 +1499,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         output_obj=triage_out.model_dump(),
         confidence=triage_out.confidence,
     )
-    emit_workflow_event(
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1398,7 +1529,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     )
 
     if esc.escalation_required:
-        emit_workflow_event(
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=ticket.workflow_id,
             ticket_id=ticket.ticket_id,
@@ -1429,7 +1560,10 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             },
         )
         ended = datetime.now(timezone.utc)
-        emit_workflow_event(
+        completion_payload = {"status": "PENDING_APPROVAL", "source_mode": source_mode}
+        if source_mode == "fallback":
+            completion_payload["reason"] = "DEMO_FALLBACK_MODE_ENABLED"
+        await emit_and_broadcast_workflow_event(
             db,
             workflow_id=ticket.workflow_id,
             ticket_id=ticket.ticket_id,
@@ -1441,7 +1575,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
             confidence=triage_out.confidence,
             risk_level=triage_out.risk_level,
             reason_codes=esc.reason_codes,
-            payload={"status": "PENDING_APPROVAL", "source_mode": source_mode},
+            payload=completion_payload,
         )
         return WorkflowRunOutput(
             knowledge=knowledge_out,
@@ -1456,7 +1590,10 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
     db_ticket.status = "IN_PROGRESS"
     db.commit()
     ended = datetime.now(timezone.utc)
-    emit_workflow_event(
+    completion_payload = {"status": "IN_PROGRESS", "source_mode": source_mode}
+    if source_mode == "fallback":
+        completion_payload["reason"] = "DEMO_FALLBACK_MODE_ENABLED"
+    await emit_and_broadcast_workflow_event(
         db,
         workflow_id=ticket.workflow_id,
         ticket_id=ticket.ticket_id,
@@ -1468,7 +1605,7 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
         confidence=triage_out.confidence,
         risk_level=triage_out.risk_level,
         reason_codes=esc.reason_codes,
-        payload={"status": "READY", "source_mode": source_mode},
+        payload=completion_payload,
     )
     return WorkflowRunOutput(
         knowledge=knowledge_out,

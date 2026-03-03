@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw } from 'lucide-react'
-import { fetchWorkflowLatest, patchTicket } from '../../services/api'
+import { fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/api'
+import { useWebSocket } from '../../hooks/useWebSocket'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
-import type { TicketStatus, WorkflowLatestView, WorkflowResult } from '../../types'
+import type {
+  TicketStatus,
+  WorkflowEventView,
+  WorkflowLatestView,
+  WorkflowResult,
+  WsMessage,
+  WsWorkflowEventMsg,
+} from '../../types'
 
 export default function TicketDetail() {
   const { ticketId } = useParams<{ ticketId: string }>()
@@ -13,6 +21,8 @@ export default function TicketDetail() {
   const navigate = useNavigate()
 
   const [latest, setLatest] = useState<WorkflowLatestView | null>(null)
+  const [timelineWorkflowId, setTimelineWorkflowId] = useState<string | null>(null)
+  const [timelineEvents, setTimelineEvents] = useState<WorkflowEventView[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
@@ -26,8 +36,21 @@ export default function TicketDetail() {
     if (!ticketId) return
     setFetchError(null)
     try {
-      const data = await fetchWorkflowLatest(ticketId)
-      setLatest(data)
+      const [latestRes, timelineRes] = await Promise.allSettled([
+        fetchWorkflowLatest(ticketId),
+        fetchTicketWorkflowTimeline(ticketId),
+      ])
+
+      if (latestRes.status === 'fulfilled') {
+        setLatest(latestRes.value)
+      } else {
+        throw new Error('workflow latest failed')
+      }
+
+      if (timelineRes.status === 'fulfilled') {
+        setTimelineWorkflowId(timelineRes.value.workflow_id)
+        setTimelineEvents(timelineRes.value.events)
+      }
     } catch {
       setFetchError('Could not load ticket details. Check your connection.')
     } finally {
@@ -36,6 +59,18 @@ export default function TicketDetail() {
   }, [ticketId])
 
   useEffect(() => { void load() }, [load])
+
+  useWebSocket('tech', (msg: WsMessage) => {
+    if (!ticketId) return
+    if (msg.type !== 'WORKFLOW_EVENT') return
+    const wfMsg = msg as WsWorkflowEventMsg
+    if (wfMsg.event.ticket_id !== ticketId) return
+    setTimelineWorkflowId((prev) => prev ?? wfMsg.event.workflow_id)
+    setTimelineEvents((prev) => {
+      if (prev.some((event) => event.event_id === wfMsg.event.event_id)) return prev
+      return [...prev, wfMsg.event].sort((a, b) => a.event_id - b.event_id)
+    })
+  })
 
   const toggleStep = (idx: number) => {
     setCompletedSteps((prev) => {
@@ -68,6 +103,12 @@ export default function TicketDetail() {
 
   const canStartWork = ticket?.status === 'APPROVED'
   const canMarkResolved = ticket?.status === 'IN_PROGRESS'
+  const latestTimelineEvent = timelineEvents.length ? timelineEvents[timelineEvents.length - 1] : null
+  const timelineSourceMode =
+    timelineEvents.some((event) => event.event_type === 'FALLBACK_ENGAGED') ||
+    latestTimelineEvent?.payload?.source_mode === 'fallback'
+      ? 'fallback'
+      : 'llm'
 
   const handleStartWork = async () => {
     if (!ticketId || !canStartWork || startingWork) return
@@ -157,6 +198,35 @@ export default function TicketDetail() {
                 }`}
               >
                 {ticket.priority}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {latestTimelineEvent && (
+          <div className="card">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide">Live Workflow</p>
+                <p className="text-sm font-semibold text-gray-800 mt-1">
+                  {latestTimelineEvent.event_type.replace(/_/g, ' ')}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Stage: {latestTimelineEvent.stage}
+                  {timelineWorkflowId ? ` • ${timelineWorkflowId}` : ''}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">
+                  Updated {new Date(latestTimelineEvent.timestamp).toLocaleString()}
+                </p>
+              </div>
+              <span
+                className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  timelineSourceMode === 'fallback'
+                    ? 'bg-slate-100 text-slate-700 border border-slate-200'
+                    : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                }`}
+              >
+                {timelineSourceMode === 'fallback' ? 'Fallback' : 'LLM'}
               </span>
             </div>
           </div>

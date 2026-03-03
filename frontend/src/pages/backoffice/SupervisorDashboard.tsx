@@ -12,6 +12,8 @@ import {
   Activity,
   Gauge,
   ShieldAlert,
+  Wifi,
+  WifiOff,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
@@ -35,9 +37,11 @@ import type {
   EscalationHotspotsResponse,
   AgentPerformanceResponse,
   ApprovalSlaResponse,
+  WsWorkflowEventMsg,
 } from '../../types'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
+import { SupervisorTabBar } from '../../components/SupervisorTabBar'
 
 const LIFECYCLE_STAGES: Array<{ status: TicketStatus; label: string; help: string }> = [
   { status: 'DRAFT', label: 'Filed', help: 'Ticket submitted by field tech' },
@@ -98,6 +102,7 @@ export default function SupervisorDashboard() {
   const [approvalSla, setApprovalSla] = useState<ApprovalSlaResponse | null>(null)
   const [analyticsWindow, setAnalyticsWindow] = useState<'24h' | '7d' | '30d'>('7d')
   const [newAlerts, setNewAlerts] = useState<WsEscalationMsg[]>([])
+  const [lastLiveEventAt, setLastLiveEventAt] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
@@ -135,7 +140,13 @@ export default function SupervisorDashboard() {
 
   useEffect(() => { void load() }, [load])
 
-  useWebSocket('supervisor', (msg: WsMessage) => {
+  const wsConnected = useWebSocket('supervisor', (msg: WsMessage) => {
+    if (msg.type === 'WORKFLOW_EVENT') {
+      const liveMsg = msg as WsWorkflowEventMsg
+      setLastLiveEventAt(liveMsg.event.timestamp)
+      if (liveMsg.event.event_type === 'WORKFLOW_COMPLETED') void load()
+      return
+    }
     if (msg.type === 'ESCALATION_REQUIRED') {
       const esc = msg as WsEscalationMsg
       setNewAlerts((prev) => [esc, ...prev].slice(0, 10))
@@ -197,6 +208,22 @@ export default function SupervisorDashboard() {
     .sort((a, b) => ticketFreshness(b) - ticketFreshness(a))
 
   const inProgressCount = ticketsByStatus.IN_PROGRESS?.length ?? 0
+  const statusRank: Record<TicketStatus, number> = {
+    PENDING_APPROVAL: 6,
+    TRIAGING: 5,
+    IN_PROGRESS: 4,
+    APPROVED: 3,
+    COLLECTING_EVIDENCE: 2,
+    DRAFT: 1,
+    RESOLVED: 0,
+  }
+  const priorityRank: Record<string, number> = { high: 3, medium: 2, low: 1 }
+  const liveTargetTicket = [...activeTickets].sort((a, b) => {
+    const scoreA = (statusRank[a.status] ?? 0) * 10 + (priorityRank[a.priority] ?? 0)
+    const scoreB = (statusRank[b.status] ?? 0) * 10 + (priorityRank[b.priority] ?? 0)
+    if (scoreA !== scoreB) return scoreB - scoreA
+    return ticketFreshness(b) - ticketFreshness(a)
+  })[0]
 
   const escalationTrend = overview?.escalations.map((p) => p.value) ?? []
   const resolvedTrend = overview?.resolved_tickets.map((p) => p.value) ?? []
@@ -244,6 +271,7 @@ export default function SupervisorDashboard() {
       </header>
 
       <div className="content-reveal max-w-6xl mx-auto px-4 py-6 space-y-6">
+      <div className="content-reveal max-w-6xl mx-auto px-4 py-6 pb-24 space-y-6">
         {newAlerts.length > 0 && (
           <div className="rounded-xl border-2 border-red-400 bg-red-50 p-4 space-y-2">
             <h2 className="text-sm font-bold text-red-800 flex items-center gap-2">
@@ -420,6 +448,44 @@ export default function SupervisorDashboard() {
             )}
           </div>
         </section>
+        <div className="bg-white rounded-xl border shadow-sm p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.1em] text-gray-500">Live Ops Theater</p>
+            <p className="text-sm text-gray-700 mt-1">
+              {liveTargetTicket
+                ? `Tracking candidate: ${liveTargetTicket.ticket_id}`
+                : 'No active ticket selected yet'}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              {lastLiveEventAt
+                ? `Last event: ${new Date(lastLiveEventAt).toLocaleTimeString()}`
+                : 'No live stage events received yet'}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs ${
+                wsConnected ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+              }`}
+            >
+              {wsConnected ? <Wifi size={12} /> : <WifiOff size={12} />}
+              {wsConnected ? 'Connected' : 'Disconnected'}
+            </span>
+            <button
+              onClick={() => {
+                if (!liveTargetTicket) {
+                  navigate('/supervisor/live')
+                  return
+                }
+                navigate(`/supervisor/live?ticketId=${encodeURIComponent(liveTargetTicket.ticket_id)}&workflowId=${encodeURIComponent(liveTargetTicket.workflow_id)}`)
+              }}
+              className="btn-primary text-xs px-3 py-2"
+            >
+              <Activity size={14} />
+              Open Live Theater
+            </button>
+          </div>
+        </div>
 
         <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
           <div className="flex items-center justify-between p-4 border-b">
@@ -572,7 +638,7 @@ export default function SupervisorDashboard() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <button
             onClick={() => navigate('/supervisor/escalations')}
             className="btn-secondary flex items-center gap-3 p-4 rounded-xl text-left"
@@ -593,8 +659,19 @@ export default function SupervisorDashboard() {
               <p className="text-xs text-gray-500">Full decision trail with export</p>
             </div>
           </button>
+          <button
+            onClick={() => navigate('/supervisor/live')}
+            className="btn-secondary flex items-center gap-3 p-4 rounded-xl text-left"
+          >
+            <Activity size={24} className="text-cyan-600" />
+            <div>
+              <p className="font-semibold text-gray-800">Live Ops Theater</p>
+              <p className="text-xs text-gray-500">Watch stage-by-stage workflow telemetry</p>
+            </div>
+          </button>
         </div>
       </div>
+      <SupervisorTabBar />
     </div>
   )
 }
