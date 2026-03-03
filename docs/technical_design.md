@@ -57,7 +57,14 @@
 
 ## 2. Multi-Agent Design
 
-The orchestrator (`POST /workflow/run`) runs three agents sequentially:
+The orchestrator (`POST /workflow/run`) runs four agents sequentially. This architecture demonstrates both RAG (Knowledge Agent) and LLM inference (Evidence + Triage) within a single pipeline.
+
+### Agent 0: Knowledge Agent (NEW — RAG)
+- **Type:** Deterministic (no LLM) — pure knowledge retrieval
+- **Input:** List of fault code strings from evidence
+- **Process:** Looks up each code in `dataset/fault_codes.json` (35 Cummins ISX codes with J1939 SPN/FMI mappings), loaded once at startup
+- **Output:** `matched_codes[]` (with description, severity, system, implied_risk, SPN, FMI), `unmatched_codes[]`, `highest_implied_risk`, `context_block` (formatted for LLM prompt injection), `knowledge_base_size`
+- **Why it matters:** Replaces the static fault code table in the Triage Agent prompt with dynamic, evidence-specific retrieval. This is a foundational RAG pattern — retrieve context, then generate with context.
 
 ### Agent 1: Evidence Agent
 - **Type:** LLM-powered (Mistral 7B via Ollama)
@@ -68,21 +75,32 @@ The orchestrator (`POST /workflow/run`) runs three agents sequentially:
 
 ### Agent 2: Triage Agent
 - **Type:** LLM-powered (Mistral 7B via Ollama)
-- **Input:** `issue_text`, `evidence` dict, `location_context`
+- **Input:** `issue_text`, `evidence` dict, `location_context`, `knowledge_context` (from Knowledge Agent)
 - **Output:** `suspected_root_causes[]`, `risk_level`, `recommended_next_steps[]`, `confidence` (0–1), `safety_notes[]`
-- **Method:** Structured output with `TriageOutput.model_json_schema()`; temperature=0 for determinism; 3-attempt retry with fallback
-- **Prompt engineering:** Embedded fault code reference table; explicit confidence calibration rules; few-shot example with ISX codes 146 + 195
+- **Method:** Structured output with `TriageOutput.model_json_schema()`; temperature=0 for determinism; 3-attempt retry; raises `LLMUnavailableError` if all retries fail with Ollama connection errors
+- **Prompt engineering:** Knowledge Agent context block prepended; embedded fallback fault code reference; explicit confidence calibration rules; few-shot example
 
 ### Agent 3: Escalation Agent
 - **Type:** Rule-based (no LLM) — intentionally deterministic
-- **Input:** `TriageOutput`
+- **Input:** `TriageOutput` (or `LLMUnavailableError` signal)
 - **Logic:**
+  - `confidence < 0.30` (CONFIDENCE_FLOOR) → reason_codes `LOW_CONFIDENCE` + `CONFIDENCE_FLOOR_BREACH`
   - `confidence < 0.80` → reason_code `LOW_CONFIDENCE`
   - `risk_level == "high"` → reason_code `HIGH_RISK`
   - Step contains safety-critical phrase → reason_code `SAFETY_ACTION`
+  - LLM unavailable → reason_code `LLM_UNAVAILABLE` (governance rule: fail to human)
 - **Output:** `escalation_required`, `reason_codes[]`, `required_role`, `approval_required_for_actions[]`
 
 **Why rule-based escalation?** A language model should not decide whether to escalate to a human. This decision must be deterministic, auditable, and immune to "reasoning away" by the LLM.
+
+### Agent Evaluation
+
+An evaluation harness (`xtern-agents/eval/evaluate_agents.py`) measures:
+- Overall accuracy, per-risk-level precision/recall/F1 against 63 synthetic tickets
+- Per-scenario accuracy across 8 scenarios
+- Average confidence and latency (p50, p95)
+
+Run with: `python xtern-agents/eval/evaluate_agents.py`
 
 ---
 

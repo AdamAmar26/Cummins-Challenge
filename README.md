@@ -11,12 +11,14 @@ Built for the **Xtern Cummins Service Engineering Reboot Challenge** · March 20
 Field technicians encounter critical engine failures in remote locations — mines, construction sites, logging operations — with limited connectivity and no immediate expert support. Wrong decisions can damage equipment worth hundreds of thousands of dollars or put lives at risk.
 
 **CumminsTech AI** provides:
+- **Fault code knowledge retrieval (RAG)** — Knowledge Agent retrieves Cummins ISX J1939 fault code context from a curated database before LLM inference
 - **Guided evidence collection** — the AI tells the technician exactly what to measure and photograph before any diagnosis
 - **Structured triage** — Mistral 7B analyses fault codes, sensor readings, and location context to classify risk (LOW / MEDIUM / HIGH) with a calibrated confidence score
-- **Deterministic escalation** — a rule-based agent (no LLM, fully auditable) automatically requires supervisor approval for HIGH risk, low-confidence, or safety-critical actions
+- **Deterministic escalation** — a rule-based agent (no LLM, fully auditable) automatically requires supervisor approval for HIGH risk, low-confidence, safety-critical actions, or LLM failure
 - **Real-time supervisor dashboard** — back-office receives WebSocket push alerts and can approve/deny with notes from any browser
-- **Full offline support** — tickets created without connectivity are stored in IndexedDB and synced automatically on reconnect
+- **Full offline support** — tickets created without connectivity are stored in IndexedDB, synced on reconnect, and automatically run through the AI pipeline post-sync
 - **Complete audit trail** — every agent decision is logged with input, output, confidence, and human approver for compliance
+- **Agent evaluation harness** — `eval/evaluate_agents.py` measures triage accuracy (precision/recall/F1) against 63 synthetic tickets
 
 ---
 
@@ -31,13 +33,14 @@ Field technicians encounter critical engine failures in remote locations — min
                      │  HTTP REST + WebSocket
                      │  (Vite dev proxy → 127.0.0.1:8000)
 ┌────────────────────▼─────────────────────────────────────┐
-│                  Backend  (FastAPI 0.133)                  │
+│                  Backend  (FastAPI)                        │
 │                                                           │
 │  POST /workflow/run                                       │
 │       │                                                   │
-│       ├── EvidenceAgent  ──► Ollama (Mistral 7B)         │
-│       ├── TriageAgent    ──► Ollama (Mistral 7B)         │
-│       └── EscalationAgent  (rule-based, no LLM)          │
+│       ├── KnowledgeAgent  (RAG, no LLM — deterministic)  │
+│       ├── EvidenceAgent   ──► Ollama (Mistral 7B)        │
+│       ├── TriageAgent     ──► Ollama (Mistral 7B)        │
+│       └── EscalationAgent (rule-based, no LLM)           │
 │                                                           │
 │  SQLite · SQLAlchemy 2.0                                  │
 │  decision_logs · service_tickets · approval_records       │
@@ -57,13 +60,33 @@ Field technicians encounter critical engine failures in remote locations — min
 
 | Feature | Details |
 |---|---|
-| **3-Agent AI pipeline** | Evidence → Triage → Escalation, each with structured JSON output validated by Pydantic |
+| **4-Agent AI pipeline** | KnowledgeAgent (RAG) → EvidenceAgent → TriageAgent → EscalationAgent, structured JSON via Pydantic |
 | **Human-in-the-loop** | No safety-critical action proceeds without supervisor approval; entire flow is auditable |
 | **Offline-first PWA** | Full ticket creation offline; IndexedDB queue + `/sync/reconcile` endpoint with last-write-wins conflict resolution |
 | **WebSocket push** | Supervisors receive real-time escalation alerts; field techs receive approval updates instantly |
 | **KPI dashboard** | FTFR estimate, escalation rate, avg AI confidence, pending approvals — live metrics |
 | **CSV export** | Full audit log exportable to CSV from the browser |
 | **Deterministic escalation** | Rule-based agent (threshold 80% confidence, HIGH risk, safety keywords) — cannot be overridden by the LLM |
+
+---
+
+## Screenshots
+
+> **Note:** Run the app locally (`npm run dev` + `uvicorn`) then take screenshots here. Suggested shots:
+
+| View | What to Capture |
+|---|---|
+| Field Tech Dashboard | Mobile-width, showing 2-3 active tickets with status badges |
+| New Ticket / Triage Result | AI confidence meter, risk badge, recommended steps |
+| Supervisor Escalation Queue | Card with expanded triage details and approve/deny buttons |
+| Audit Log | Expanded decision log showing input/output JSON |
+
+*Once screenshots are captured, embed them here:*
+```markdown
+![Field Dashboard](docs/screenshots/field-dashboard.png)
+![Triage Result](docs/screenshots/triage-result.png)
+![Supervisor Queue](docs/screenshots/supervisor-queue.png)
+```
 
 ---
 
@@ -223,20 +246,31 @@ docker exec -it cummins_ollama ollama pull mistral
 │   ├── vite.config.ts                # Vite + PWA plugin + dev proxy
 │   └── package.json
 ├── dataset/
-│   ├── generate_synthetic.py         # Synthetic ticket generator
-│   ├── synthetic_tickets.json        # 52 pre-generated tickets
-│   └── fault_codes.json              # Cummins ISX fault code reference
+│   ├── generate_synthetic.py         # Synthetic ticket generator (63 tickets, 8 scenarios)
+│   ├── synthetic_tickets.json        # Pre-generated tickets
+│   └── fault_codes.json              # Cummins ISX fault codes with J1939 SPN/FMI
 ├── docs/
 │   ├── technical_design.md
 │   ├── governance_safety.md
-│   ├── business_sketch.md
-│   ├── pitch_outline.md
-│   └── next_steps_pilot.md
+│   ├── business_sketch.md            # ROI with sensitivity analysis
+│   ├── pitch_outline.md              # Includes anticipated Q&A
+│   ├── next_steps_pilot.md
+│   ├── commercialization_plan.md     # +10 bonus points
+│   ├── pricing_economics.md          # +10 bonus points
+│   ├── integration_sla.md            # +10 bonus points
+│   ├── demo_script.md
+│   └── model_license_legal.md        # +10 bonus points
 ├── examples/
-│   └── decision_logs.json            # Example audit trail entries
+│   └── decision_logs.json            # 3 complete workflow examples
 ├── docker-compose.yml
 └── .env.example
 ```
+
+---
+
+## Changelog
+
+See `docs/changelog.md` for a summary of major changes and implementation updates.
 
 ---
 
@@ -245,7 +279,9 @@ docker exec -it cummins_ollama ollama pull mistral
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Health check + WebSocket connection count |
-| `POST` | `/workflow/run` | Full 3-agent pipeline (main demo endpoint) |
+| `POST` | `/workflow/run` | Full 4-agent pipeline (Knowledge → Evidence → Triage → Escalation) |
+| `POST` | `/agent/knowledge` | Direct Knowledge Agent (RAG fault code lookup) |
+| `GET` | `/knowledge/stats` | Knowledge base statistics |
 | `GET` | `/tickets` | List tickets (filter: status, priority, limit) |
 | `POST` | `/tickets` | Create ticket |
 | `GET` | `/tickets/{id}` | Ticket detail + decision logs + approvals |

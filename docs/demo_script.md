@@ -6,6 +6,14 @@
 
 ## Pre-Demo Checklist
 
+- [ ] **30 minutes before demo:** Run `ollama pull mistral` to ensure model is downloaded
+- [ ] **Pre-warm Ollama (CRITICAL):** Run one test ticket at least 5 minutes before the demo:
+  ```bash
+  curl -X POST http://localhost:8000/workflow/run \
+    -H "Content-Type: application/json" \
+    -d '{"ticket_id":"WARM-001","workflow_id":"WARM","issue_text":"Test warm-up","evidence":{"fault_codes":["146"]},"location_context":"test"}'
+  ```
+  *First inference after model load takes 30–60 seconds. Subsequent inferences take 5–15 seconds. This warm-up ensures the demo runs at full speed.*
 - [ ] Backend running: `cd xtern-agents && uvicorn app.main:app --reload --port 8000`
 - [ ] Ollama running with Mistral: `ollama run mistral` (or verify with `ollama list`)
 - [ ] Frontend running: `cd frontend && npm run dev`
@@ -14,6 +22,7 @@
   - Window B (full-width): `http://localhost:5173` — Supervisor
 - [ ] Browser DevTools open in Window A (for offline demo)
 - [ ] Slides/docs ready in a third window
+- [ ] Knowledge base healthy: verify `http://localhost:8000/knowledge/stats` returns `{"loaded": true, "count": 35, ...}`
 
 ---
 
@@ -151,3 +160,23 @@ Show the supervisor dashboard KPI cards:
 - The fallback response in each agent returns a safe, sensible default
 - Confidence will be 0.30 → escalation fires automatically → **demo still works end-to-end**
 - You can say: "Notice the AI flagged uncertainty — this is the fail-safe-to-human design working correctly"
+- If Ollama completely fails: the system escalates with `LLM_UNAVAILABLE` reason code — show this as the governance fail-safe in action
+
+---
+
+## Timing Notes
+
+| Act | Target Time | Actual | Buffer |
+|---|---|---|---|
+| Scene setting | 0:30 | | |
+| Ticket creation | 2:00 | | |
+| AI triage result | 3:30 | | |
+| Offline demo | 4:30 | | |
+| Reconnect/sync | 5:30 | | |
+| Supervisor alert | 7:00 | | |
+| Approval | 8:00 | | |
+| Audit trail | 9:00 | | |
+| KPI dashboard | 9:30 | | |
+| Closing | 10:00 | | |
+
+*Rehearse twice before demo day. The AI inference step (Act 3) is the main timing variable — Mistral on CPU can take up to 60s; pre-warming is critical.*
