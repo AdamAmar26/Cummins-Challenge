@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Download, Search, ChevronDown, ChevronUp } from 'lucide-react'
 import { fetchLogs } from '../../services/api'
 import { SupervisorTabBar } from '../../components/SupervisorTabBar'
+import { SkeletonTable } from '../../components/Skeleton'
 import type { DecisionLog } from '../../types'
 
 const AGENT_NAMES = ['', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
@@ -143,11 +144,12 @@ export default function AuditLog() {
 
         {/* Total count */}
         <div className="text-sm text-gray-500 px-1">
-          {loading ? 'Loading…' : `Showing ${logs.length} of ${total} decision log entries`}
+          {loading ? 'Loading audit log…' : `Showing ${logs.length} of ${total} decision log entries`}
         </div>
 
         {/* Log table */}
-        <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+        {loading && <SkeletonTable rows={8} />}
+        <div className="bg-white rounded-xl border shadow-sm overflow-hidden" style={{ display: loading ? 'none' : undefined }}>
           {logs.length === 0 && !loading && (
             <div className="p-10 text-center text-gray-400 text-sm">No log entries found</div>
           )}

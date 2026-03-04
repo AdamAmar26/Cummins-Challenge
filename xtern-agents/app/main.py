@@ -361,6 +361,141 @@ def admin_warmup():
     )
 
 
+# ---------------------------------------------------------------------------
+# Frontend error reporting
+# ---------------------------------------------------------------------------
+
+import logging as _logging  # noqa: E402
+
+_fe_logger = _logging.getLogger("frontend_errors")
+
+
+@app.post("/frontend-errors", status_code=204)
+async def report_frontend_error(payload: dict = Body(...)):
+    _fe_logger.warning(
+        "FRONTEND_ERROR url=%s message=%s",
+        payload.get("url", "unknown"),
+        (payload.get("message") or "unknown")[:500],
+    )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# SSE streaming workflow
+# ---------------------------------------------------------------------------
+
+
+@app.post("/workflow/run/stream")
+async def workflow_run_stream(
+    ticket: Ticket,
+    db: Session = Depends(get_db),
+):
+    """Server-Sent Events stream of workflow progress per agent stage."""
+
+    from starlette.responses import StreamingResponse as _SSEResponse
+
+    async def _event_stream():
+        import time as _time
+
+        def _sse(data: dict) -> str:
+            return f"data: {json.dumps(data)}\n\n"
+
+        yield _sse({"stage": "workflow", "status": "started", "ticket_id": ticket.ticket_id})
+
+        # --- Knowledge Agent ---
+        yield _sse({"stage": "knowledge", "status": "running"})
+        t0 = _time.monotonic()
+        fault_codes = []
+        evidence = ticket.evidence or {}
+        if isinstance(evidence, dict):
+            raw_codes = evidence.get("fault_codes", [])
+            fault_codes = [str(c) for c in raw_codes] if isinstance(raw_codes, list) else []
+        knowledge_out = run_knowledge_agent(fault_codes)
+        yield _sse({
+            "stage": "knowledge",
+            "status": "complete",
+            "duration_ms": round((_time.monotonic() - t0) * 1000),
+            "matched_codes": len(knowledge_out.matched_codes),
+        })
+
+        # --- Evidence Agent ---
+        yield _sse({"stage": "evidence", "status": "running"})
+        t0 = _time.monotonic()
+        try:
+            evidence_out = run_evidence_agent(
+                ticket.issue_text,
+                evidence,
+                ticket.location_context or "",
+            )
+            source_mode = "llm"
+        except Exception:
+            evidence_out = build_fallback_evidence(evidence)
+            source_mode = "fallback"
+        yield _sse({
+            "stage": "evidence",
+            "status": "complete",
+            "duration_ms": round((_time.monotonic() - t0) * 1000),
+            "source_mode": source_mode,
+        })
+
+        # --- Triage Agent ---
+        yield _sse({"stage": "triage", "status": "running"})
+        t0 = _time.monotonic()
+        try:
+            triage_out = run_triage_agent(
+                ticket.issue_text,
+                evidence,
+                ticket.location_context or "",
+                knowledge_out.context_block,
+            )
+        except Exception:
+            triage_out = build_fallback_triage(evidence, knowledge_out.highest_implied_risk)
+            source_mode = "fallback"
+        yield _sse({
+            "stage": "triage",
+            "status": "complete",
+            "duration_ms": round((_time.monotonic() - t0) * 1000),
+            "confidence": triage_out.confidence,
+            "risk_level": triage_out.risk_level,
+        })
+
+        # --- Escalation Agent ---
+        yield _sse({"stage": "escalation", "status": "running"})
+        t0 = _time.monotonic()
+        esc = run_escalation_agent(triage_out)
+        yield _sse({
+            "stage": "escalation",
+            "status": "complete",
+            "duration_ms": round((_time.monotonic() - t0) * 1000),
+            "escalation_required": esc.escalation_required,
+            "reason_codes": esc.reason_codes,
+        })
+
+        # --- Final result ---
+        final_status = "PENDING_APPROVAL" if esc.escalation_required else "READY"
+        yield _sse({
+            "stage": "workflow",
+            "status": "complete",
+            "final_status": final_status,
+            "source_mode": source_mode,
+            "result": WorkflowRunOutput(
+                knowledge=knowledge_out,
+                evidence=evidence_out,
+                triage=triage_out,
+                escalation=esc,
+                status=final_status,
+                next_action="Back-office supervisor review required." if esc.escalation_required else "Proceed with recommended steps.",
+                source_mode=source_mode,
+            ).model_dump(),
+        })
+
+    return _SSEResponse(
+        _event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.get("/demo/fallback/status", response_model=DemoFallbackStatus)
 def fallback_status():
     return DemoFallbackStatus(fallback_mode_enabled=FALLBACK_MODE_ENABLED)

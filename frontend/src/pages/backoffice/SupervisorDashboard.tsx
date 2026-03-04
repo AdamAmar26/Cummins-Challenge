@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import {
   fetchKPIs,
   fetchPendingApprovals,
@@ -266,6 +267,7 @@ export default function SupervisorDashboard() {
               </span>
             </button>
           )}
+          <ThemeToggle />
           <button
             onClick={() => { logout(); navigate('/login') }}
             className="text-slate-200 hover:text-white"

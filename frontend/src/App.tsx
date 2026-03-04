@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import { OfflineIndicator } from './components/OfflineIndicator'
+import { ErrorBoundary } from './components/ErrorBoundary'
 
 import Login from './pages/Login'
 
@@ -52,7 +53,9 @@ export default function App() {
           path="/field"
           element={
             <RequireRole role="tech">
-              <FieldDashboard />
+              <ErrorBoundary fallbackTitle="Dashboard failed to load">
+                <FieldDashboard />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -60,7 +63,9 @@ export default function App() {
           path="/field/new"
           element={
             <RequireRole role="tech">
-              <NewTicket />
+              <ErrorBoundary fallbackTitle="Ticket form failed to load">
+                <NewTicket />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -68,7 +73,9 @@ export default function App() {
           path="/field/ticket/:ticketId"
           element={
             <RequireRole role="tech">
-              <TicketDetail />
+              <ErrorBoundary fallbackTitle="Ticket details failed to load">
+                <TicketDetail />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -76,7 +83,9 @@ export default function App() {
           path="/field/ticket/:ticketId/wait"
           element={
             <RequireRole role="tech">
-              <EscalationWait />
+              <ErrorBoundary fallbackTitle="Escalation status failed to load">
+                <EscalationWait />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -86,7 +95,9 @@ export default function App() {
           path="/supervisor"
           element={
             <RequireRole role="supervisor">
-              <SupervisorDashboard />
+              <ErrorBoundary fallbackTitle="Supervisor dashboard failed to load">
+                <SupervisorDashboard />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -94,7 +105,9 @@ export default function App() {
           path="/supervisor/escalations"
           element={
             <RequireRole role="supervisor">
-              <EscalationQueue />
+              <ErrorBoundary fallbackTitle="Escalation queue failed to load">
+                <EscalationQueue />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -102,7 +115,9 @@ export default function App() {
           path="/supervisor/audit"
           element={
             <RequireRole role="supervisor">
-              <AuditLog />
+              <ErrorBoundary fallbackTitle="Audit log failed to load">
+                <AuditLog />
+              </ErrorBoundary>
             </RequireRole>
           }
         />
@@ -110,7 +125,9 @@ export default function App() {
           path="/supervisor/live"
           element={
             <RequireRole role="supervisor">
-              <LiveOpsTheater />
+              <ErrorBoundary fallbackTitle="Live operations failed to load">
+                <LiveOpsTheater />
+              </ErrorBoundary>
             </RequireRole>
           }
         />

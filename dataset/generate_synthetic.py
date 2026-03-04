@@ -538,13 +538,296 @@ def gen_edge_case_tickets() -> list:
 # Main
 # ---------------------------------------------------------------------------
 
+def gen_fuel_system_tickets(n: int = 12) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Engine stalling under load. Fuel pressure dropping below spec during acceleration.",
+            "fault_codes": ["559", "2634"],
+            "fuel_pressure_psi": random.randint(18, 28),
+            "fuel_filter_condition": "clogged",
+            "expected_risk": "high",
+        },
+        {
+            "issue_text": "Hard starting in cold weather. Cranks for 10+ seconds before catching. Black smoke on startup.",
+            "fault_codes": ["559"],
+            "fuel_pressure_psi": random.randint(25, 35),
+            "fuel_filter_condition": "dirty",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Fuel economy significantly worse. No fault codes but injectors may be leaking.",
+            "fault_codes": [],
+            "fuel_pressure_psi": random.randint(30, 40),
+            "fuel_filter_condition": "clean",
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Fuel rail pressure fault. Engine derated. White smoke from exhaust under load.",
+            "fault_codes": ["157", "559", "2634"],
+            "fuel_pressure_psi": random.randint(10, 20),
+            "fuel_filter_condition": "clean",
+            "expected_risk": "high",
+        },
+    ]
+    for _ in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "fuel_system_fault",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "fuel_pressure_psi": v["fuel_pressure_psi"] + random.randint(-3, 3),
+                "fault_codes": v["fault_codes"],
+                "fuel_filter_condition": v["fuel_filter_condition"],
+                "fuel_type": random.choice(["diesel_ulsd", "diesel_b20", "unknown"]),
+                "engine_hours_since_last_service": random.randint(50, 600),
+                "coolant_temp_c": random.randint(78, 95),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Fuel system fault — injector/pump/rail pressure issues",
+            },
+        })
+    return tickets
+
+
+def gen_exhaust_aftertreatment_tickets(n: int = 12) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "DPF regeneration light on continuously. Engine derated to 75% power. Exhaust back-pressure high.",
+            "fault_codes": ["3936", "4094"],
+            "exhaust_back_pressure_kpa": random.randint(20, 35),
+            "dpf_soot_load_pct": random.randint(85, 100),
+            "expected_risk": "high",
+        },
+        {
+            "issue_text": "DEF warning light on. Engine will derate in 50 miles. DEF tank appears full.",
+            "fault_codes": ["3868"],
+            "exhaust_back_pressure_kpa": random.randint(8, 15),
+            "dpf_soot_load_pct": random.randint(30, 50),
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "SCR efficiency below threshold. NOx levels elevated. No visible exhaust issues.",
+            "fault_codes": ["4094"],
+            "exhaust_back_pressure_kpa": random.randint(10, 20),
+            "dpf_soot_load_pct": random.randint(40, 70),
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "EGR valve stuck open. Engine running rough at idle. Excessive soot buildup visible.",
+            "fault_codes": ["2272"],
+            "exhaust_back_pressure_kpa": random.randint(12, 25),
+            "dpf_soot_load_pct": random.randint(60, 90),
+            "expected_risk": "high",
+        },
+    ]
+    for _ in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "exhaust_aftertreatment",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "exhaust_back_pressure_kpa": v["exhaust_back_pressure_kpa"] + random.randint(-2, 2),
+                "dpf_soot_load_pct": v["dpf_soot_load_pct"],
+                "fault_codes": v["fault_codes"],
+                "def_level_pct": random.randint(10, 95),
+                "exhaust_temp_c": random.randint(250, 550),
+                "coolant_temp_c": random.randint(82, 96),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Exhaust aftertreatment — DPF/SCR/EGR faults",
+            },
+        })
+    return tickets
+
+
+def gen_transmission_drivetrain_tickets(n: int = 10) -> list:
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Transmission shudder during gear shifts. Harsh engagement from 2nd to 3rd gear.",
+            "fault_codes": [],
+            "trans_temp_c": random.randint(95, 120),
+            "expected_risk": "medium",
+        },
+        {
+            "issue_text": "Vehicle will not move in gear. Transmission fluid dark and smells burnt.",
+            "fault_codes": [],
+            "trans_temp_c": random.randint(120, 145),
+            "expected_risk": "high",
+        },
+        {
+            "issue_text": "Driveline vibration at highway speed. Gets worse above 55 mph.",
+            "fault_codes": [],
+            "trans_temp_c": random.randint(80, 95),
+            "expected_risk": "medium",
+        },
+    ]
+    for _ in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "transmission_drivetrain",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "fault_codes": v["fault_codes"],
+                "trans_fluid_temp_c": v["trans_temp_c"] + random.randint(-3, 3),
+                "trans_fluid_color": random.choice(["red_clean", "dark_brown", "burnt"]),
+                "trans_fluid_level": random.choice(["normal", "low", "critically_low"]),
+                "mileage_km": random.randint(80000, 350000),
+                "coolant_temp_c": random.randint(82, 95),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high" if v["expected_risk"] == "high" else "medium",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Transmission/drivetrain fault scenario",
+            },
+        })
+    return tickets
+
+
+def gen_multi_system_failure_tickets(n: int = 8) -> list:
+    """Complex tickets where multiple systems fail simultaneously — hardest for AI to triage."""
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Engine overheating AND low oil pressure simultaneously. Multiple alarms. White smoke and knocking noise.",
+            "fault_codes": ["151", "415", "143"],
+            "coolant_temp_c": 112,
+            "oil_pressure_psi": 12,
+            "expected_risk": "high",
+            "notes": "Multi-system: cooling + lubrication failure — possible head gasket",
+        },
+        {
+            "issue_text": "Electrical system fault with simultaneous turbo underboost. Engine derated. Battery voltage fluctuating.",
+            "fault_codes": ["111", "227", "3714"],
+            "battery_voltage_v": 11.2,
+            "boost_pressure_psi": 10,
+            "expected_risk": "high",
+            "notes": "Multi-system: electrical + turbo — ECM power issue affecting turbo control",
+        },
+        {
+            "issue_text": "Coolant leak detected along with DPF regeneration failure. Engine overheating during forced regen.",
+            "fault_codes": ["146", "3936", "195"],
+            "coolant_temp_c": 108,
+            "dpf_soot_load_pct": 95,
+            "expected_risk": "high",
+            "notes": "Multi-system: cooling + exhaust — thermal overload during regen",
+        },
+    ]
+    for _ in range(n):
+        v = random.choice(variants)
+        evidence = {"fault_codes": v["fault_codes"]}
+        for key in ("coolant_temp_c", "oil_pressure_psi", "battery_voltage_v", "boost_pressure_psi", "dpf_soot_load_pct"):
+            if key in v:
+                evidence[key] = v[key]
+        evidence["engine_hours"] = random.randint(1000, 15000)
+        evidence["ambient_temp_c"] = random.randint(25, 42)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "multi_system_failure",
+            "issue_text": v["issue_text"],
+            "evidence": evidence,
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "high",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": v["notes"],
+            },
+        })
+    return tickets
+
+
+def gen_preventive_maintenance_tickets(n: int = 8) -> list:
+    """Low-risk scheduled maintenance tickets — the AI should not escalate these."""
+    tickets = []
+    variants = [
+        {
+            "issue_text": "Scheduled 500-hour service due. Oil change and filter replacement needed.",
+            "fault_codes": [],
+            "expected_risk": "low",
+        },
+        {
+            "issue_text": "Coolant flush due per maintenance schedule. No symptoms observed.",
+            "fault_codes": [],
+            "expected_risk": "low",
+        },
+        {
+            "issue_text": "Air filter replacement due. Slight restriction noted but within tolerance.",
+            "fault_codes": ["153"],
+            "expected_risk": "low",
+        },
+        {
+            "issue_text": "Valve adjustment check at 2000 hours. No unusual noises or performance issues.",
+            "fault_codes": [],
+            "expected_risk": "low",
+        },
+    ]
+    for _ in range(n):
+        v = random.choice(variants)
+        tickets.append({
+            "ticket_id": random_ticket_id(),
+            "workflow_id": random_workflow_id(),
+            "scenario": "preventive_maintenance",
+            "issue_text": v["issue_text"],
+            "evidence": {
+                "fault_codes": v["fault_codes"],
+                "engine_hours": random.randint(400, 8000),
+                "oil_level": "normal",
+                "coolant_temp_c": random.randint(78, 88),
+                "oil_pressure_psi": random.randint(35, 50),
+            },
+            "location_context": random.choice(LOCATIONS),
+            "connectivity_status": random.choice(CONNECTIVITY),
+            "assigned_tech": random.choice(TECH_NAMES),
+            "priority": "low",
+            "created_at": random_timestamp(),
+            "_meta": {
+                "expected_risk": v["expected_risk"],
+                "scenario_notes": "Preventive maintenance — should NOT escalate",
+            },
+        })
+    return tickets
+
+
 def generate_all() -> list:
     all_tickets = (
-        gen_overheating_tickets(12)
-        + gen_oil_pressure_tickets(10)
-        + gen_turbocharger_tickets(10)
-        + gen_coolant_leak_tickets(10)
-        + gen_electrical_tickets(10)
+        gen_overheating_tickets(24)
+        + gen_oil_pressure_tickets(22)
+        + gen_turbocharger_tickets(22)
+        + gen_coolant_leak_tickets(20)
+        + gen_electrical_tickets(20)
+        + gen_fuel_system_tickets(22)
+        + gen_exhaust_aftertreatment_tickets(22)
+        + gen_transmission_drivetrain_tickets(16)
+        + gen_multi_system_failure_tickets(14)
+        + gen_preventive_maintenance_tickets(14)
         + gen_edge_case_tickets()
     )
     random.shuffle(all_tickets)
@@ -565,6 +848,11 @@ if __name__ == "__main__":
                     "turbocharger_fault",
                     "coolant_leak",
                     "electrical_fault",
+                    "fuel_system_fault",
+                    "exhaust_aftertreatment",
+                    "transmission_drivetrain",
+                    "multi_system_failure",
+                    "preventive_maintenance",
                     "low_priority_edge_case",
                     "ambiguous_evidence",
                     "no_fault_codes",

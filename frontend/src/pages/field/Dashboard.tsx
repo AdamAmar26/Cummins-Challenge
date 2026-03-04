@@ -15,6 +15,8 @@ import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { SyncStatus } from '../../components/SyncStatus'
 import { StatusBadge } from '../../components/StatusBadge'
+import { SkeletonDashboard } from '../../components/Skeleton'
+import { ThemeToggle } from '../../components/ThemeToggle'
 import { fetchTickets } from '../../services/api'
 import { db } from '../../services/offlineDb'
 import type { ServiceTicket, TicketStatus } from '../../types'
@@ -253,6 +255,7 @@ export default function FieldDashboard() {
         </div>
         <div className="flex items-center gap-3">
           <SyncStatus />
+          <ThemeToggle />
           <button
             onClick={() => { logout(); navigate('/login') }}
             aria-label="Log out"
@@ -435,9 +438,7 @@ export default function FieldDashboard() {
               </div>
             )}
 
-            {loading && !error && (
-              <div className="text-center py-8 text-gray-400 text-sm">Loading tickets…</div>
-            )}
+            {loading && !error && <SkeletonDashboard />}
 
             {!loading && tickets.length === 0 && !error && (
               <div className="card text-center py-8">

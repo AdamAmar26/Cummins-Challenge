@@ -6,6 +6,7 @@ import { fetchPendingApprovals, submitApproval } from '../../services/api'
 import { RiskBadge } from '../../components/RiskBadge'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { SupervisorTabBar } from '../../components/SupervisorTabBar'
+import { SkeletonCard } from '../../components/Skeleton'
 import type { PendingApprovalView, ApprovalAction } from '../../types'
 
 interface ApprovalState {
@@ -110,7 +111,11 @@ export default function EscalationQueue() {
 
       <div className="content-reveal max-w-3xl mx-auto px-4 py-6 pb-24 space-y-4">
         {loading && (
-          <div className="text-center text-gray-400 text-sm py-10">Loading escalations…</div>
+          <div className="space-y-3">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
         )}
 
         {!loading && items.length === 0 && (
