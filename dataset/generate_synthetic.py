@@ -1,7 +1,9 @@
 """
 Synthetic service ticket generator for the Cummins Challenge demo.
 
-Produces 50+ realistic tickets across 5 engine fault scenarios.
+Produces 200+ realistic tickets across multiple engine fault scenarios
+(overheating, oil pressure, turbocharger, coolant, electrical, fuel system,
+aftertreatment, transmission, multi-system, preventive maintenance, etc.).
 All data is entirely synthetic — no real vehicle or customer information.
 
 Usage:

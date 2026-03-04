@@ -18,7 +18,7 @@ Field technicians encounter critical engine failures in remote locations — min
 - **Real-time supervisor dashboard** — back-office receives WebSocket push alerts and can approve/deny with notes from any browser
 - **Full offline support** — tickets created without connectivity are stored in IndexedDB, synced on reconnect, and automatically run through the AI pipeline post-sync
 - **Complete audit trail** — every agent decision is logged with input, output, confidence, and human approver for compliance
-- **Agent evaluation harness** — `eval/evaluate_agents.py` measures triage accuracy (precision/recall/F1) against 63 synthetic tickets
+- **Agent evaluation harness** — `eval/evaluate_agents.py` measures triage accuracy (precision/recall/F1) against the synthetic ticket dataset (200+ tickets)
 
 ---
 
@@ -169,8 +169,8 @@ pip install -r requirements.txt
 cp ../.env.example .env
 # Edit .env if needed — defaults work for local Ollama
 
-# Start the server
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+# Start the server (use --reload during development so route/code changes take effect)
+python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 Backend: **http://localhost:8000**  
@@ -228,9 +228,10 @@ docker exec -it cummins_ollama ollama pull mistral
 ├── xtern-agents/               # FastAPI backend
 │   ├── app/
 │   │   ├── agents/
-│   │   │   ├── evidence_agent.py     # LLM-powered evidence collection
+│   │   │   ├── knowledge_agent.py    # RAG fault code lookup (no LLM)
+│   │   │   ├── evidence_agent.py    # LLM-powered evidence collection
 │   │   │   ├── triage_agent.py       # LLM-powered risk classification
-│   │   │   └── escalation_agent.py   # Rule-based escalation (no LLM)
+│   │   │   └── escalation_agent.py  # Rule-based escalation (no LLM)
 │   │   ├── db/
 │   │   │   ├── database.py           # SQLAlchemy engine + session
 │   │   │   ├── models.py             # ORM: DecisionLog, ServiceTicket, ApprovalRecord
@@ -328,6 +329,7 @@ See:
 | `POST` | `/demo/fallback/enable` | Enable deterministic fallback mode |
 | `POST` | `/demo/fallback/disable` | Disable deterministic fallback mode |
 | `POST` | `/sync/reconcile` | Replay offline mutations from field device |
+| `POST` | `/frontend-errors` | Report frontend errors for monitoring (204 No Content) |
 | `WS` | `/ws/{client_id}?role=tech\|supervisor` | Real-time push notifications |
 
 ---

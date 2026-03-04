@@ -22,7 +22,7 @@
   - Window B (full-width): `http://localhost:5173` — Supervisor
 - [ ] Browser DevTools open in Window A (for offline demo)
 - [ ] Slides/docs ready in a third window
-- [ ] Knowledge base healthy: verify `http://localhost:8000/knowledge/stats` returns `{"loaded": true, "count": 35, ...}`
+- [ ] Knowledge base healthy: verify `http://localhost:8000/knowledge/stats` returns `{"loaded": true, ...}` (fault code count may vary; current dataset has 80+ codes)
 
 ---
 

@@ -62,7 +62,7 @@ The orchestrator (`POST /workflow/run`) runs four agents sequentially. This arch
 ### Agent 0: Knowledge Agent (NEW — RAG)
 - **Type:** Deterministic (no LLM) — pure knowledge retrieval
 - **Input:** List of fault code strings from evidence
-- **Process:** Looks up each code in `dataset/fault_codes.json` (35 Cummins ISX codes with J1939 SPN/FMI mappings), loaded once at startup
+- **Process:** Looks up each code in `dataset/fault_codes.json` (80+ Cummins ISX codes with J1939 SPN/FMI mappings), loaded once at startup
 - **Output:** `matched_codes[]` (with description, severity, system, implied_risk, SPN, FMI), `unmatched_codes[]`, `highest_implied_risk`, `context_block` (formatted for LLM prompt injection), `knowledge_base_size`
 - **Why it matters:** Replaces the static fault code table in the Triage Agent prompt with dynamic, evidence-specific retrieval. This is a foundational RAG pattern — retrieve context, then generate with context.
 
@@ -96,8 +96,8 @@ The orchestrator (`POST /workflow/run`) runs four agents sequentially. This arch
 ### Agent Evaluation
 
 An evaluation harness (`xtern-agents/eval/evaluate_agents.py`) measures:
-- Overall accuracy, per-risk-level precision/recall/F1 against 63 synthetic tickets
-- Per-scenario accuracy across 8 scenarios
+- Overall accuracy, per-risk-level precision/recall/F1 against the synthetic ticket dataset (200+ tickets)
+- Per-scenario accuracy across multiple scenarios
 - Average confidence and latency (p50, p95)
 
 Run with: `python xtern-agents/eval/evaluate_agents.py`
@@ -137,6 +137,8 @@ supervisor_id, supervisor_name,
 action (approved|denied|info_requested),
 notes, created_at
 ```
+
+**`workflow_events`** — persisted workflow telemetry for replay and analytics (workflow_id, ticket_id, event_type, stage, timestamp, duration_ms, etc.)
 
 ---
 
