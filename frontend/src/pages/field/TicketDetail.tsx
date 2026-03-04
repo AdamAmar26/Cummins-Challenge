@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw } from 'lucide-react'
+import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch } from 'lucide-react'
 import { fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/api'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
+import { SkeletonCard } from '../../components/Skeleton'
 import type {
   TicketStatus,
   WorkflowEventView,
@@ -25,6 +26,7 @@ export default function TicketDetail() {
   const [timelineEvents, setTimelineEvents] = useState<WorkflowEventView[]>([])
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState<string | null>(null)
+  const [fetchErrorKind, setFetchErrorKind] = useState<'not_found' | 'network' | null>(null)
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
   const [startingWork, setStartingWork] = useState(false)
   const [resolving, setResolving] = useState(false)
@@ -35,6 +37,7 @@ export default function TicketDetail() {
   const load = useCallback(async () => {
     if (!ticketId) return
     setFetchError(null)
+    setFetchErrorKind(null)
     try {
       const [latestRes, timelineRes] = await Promise.allSettled([
         fetchWorkflowLatest(ticketId),
@@ -44,15 +47,24 @@ export default function TicketDetail() {
       if (latestRes.status === 'fulfilled') {
         setLatest(latestRes.value)
       } else {
-        throw new Error('workflow latest failed')
+        // Distinguish HTTP 404 (not found) from a network / server error
+        const err = latestRes.reason as { response?: { status?: number }; code?: string }
+        const status = err?.response?.status
+        if (status === 404) {
+          setFetchError('Ticket not found or no analysis available yet.')
+          setFetchErrorKind('not_found')
+        } else {
+          setFetchError('Could not reach the server. Check your connection.')
+          setFetchErrorKind('network')
+        }
+        return
       }
 
+      // Timeline failure is non-fatal — just skip it
       if (timelineRes.status === 'fulfilled') {
         setTimelineWorkflowId(timelineRes.value.workflow_id)
         setTimelineEvents(timelineRes.value.events)
       }
-    } catch {
-      setFetchError('Could not load ticket details. Check your connection.')
     } finally {
       setLoading(false)
     }
@@ -134,13 +146,25 @@ export default function TicketDetail() {
 
   if (loading && !passedResult) {
     return (
-      <div className="app-shell flex items-center justify-center">
-        <p className="text-gray-400 text-sm animate-pulse">Loading ticket…</p>
+      <div className="app-shell">
+        <header className="page-header">
+          <button onClick={() => navigate('/field')} className="text-slate-200 hover:text-white">
+            <ChevronLeft size={24} />
+          </button>
+          <h1 className="text-lg font-bold">Ticket Detail</h1>
+          <div className="w-6" />
+        </header>
+        <div className="max-w-lg mx-auto px-4 py-5 space-y-3">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       </div>
     )
   }
 
   if (fetchError && !passedResult) {
+    const isNotFound = fetchErrorKind === 'not_found'
     return (
       <div className="app-shell">
         <header className="page-header">
@@ -151,18 +175,33 @@ export default function TicketDetail() {
           <div className="w-6" />
         </header>
         <div className="content-reveal max-w-lg mx-auto px-4 py-8">
-          <div className="card border-red-200 bg-red-50 text-center py-8">
-            <AlertTriangle size={32} className="mx-auto text-red-400 mb-3" />
-            <p className="text-sm text-red-700 font-medium">{fetchError}</p>
-            <button
-              onClick={() => {
-                setLoading(true)
-                void load()
-              }}
-              className="btn-secondary mt-4 inline-flex items-center gap-2"
-            >
-              <RefreshCw size={14} /> Retry
-            </button>
+          <div className={`card text-center py-8 ${isNotFound ? 'border-slate-200 bg-slate-50' : 'border-red-200 bg-red-50'}`}>
+            {isNotFound ? (
+              <FileSearch size={32} className="mx-auto text-slate-400 mb-3" />
+            ) : (
+              <AlertTriangle size={32} className="mx-auto text-red-400 mb-3" />
+            )}
+            <p className={`text-sm font-medium mb-1 ${isNotFound ? 'text-slate-700' : 'text-red-700'}`}>
+              {isNotFound ? 'Ticket not found' : 'Connection error'}
+            </p>
+            <p className={`text-xs ${isNotFound ? 'text-slate-500' : 'text-red-500'}`}>
+              {fetchError}
+            </p>
+            {isNotFound ? (
+              <button
+                onClick={() => navigate('/field')}
+                className="btn-secondary mt-4 inline-flex items-center gap-2"
+              >
+                <ChevronLeft size={14} /> Back to Dashboard
+              </button>
+            ) : (
+              <button
+                onClick={() => { setLoading(true); void load() }}
+                className="btn-secondary mt-4 inline-flex items-center gap-2"
+              >
+                <RefreshCw size={14} /> Retry
+              </button>
+            )}
           </div>
         </div>
       </div>

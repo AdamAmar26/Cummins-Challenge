@@ -15,13 +15,16 @@ export function useWebSocket(
   }, [])
 
   useEffect(() => {
-    wsClient.connect(role)
+    // acquire increments the ref-count and ensures the socket is open
+    wsClient.acquire(role)
     const unsub = wsClient.onMessage(stableHandler)
     const unsubConn = wsClient.onConnectionChange(setConnected)
+
     return () => {
       unsub()
       unsubConn()
-      wsClient.disconnect()
+      // release decrements the ref-count; only hard-closes when last consumer unmounts
+      wsClient.release()
     }
   }, [role, stableHandler])
 

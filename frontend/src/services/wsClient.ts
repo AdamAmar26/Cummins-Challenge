@@ -1,6 +1,10 @@
 /**
- * WebSocket client with automatic reconnection.
- * Connects to the FastAPI /ws/{clientId}?role={role} endpoint.
+ * WebSocket singleton with automatic reconnection and reference-counting.
+ *
+ * Multiple components can call wsClient.acquire() / wsClient.release().
+ * The underlying socket is only truly closed when the ref-count drops to zero.
+ * This prevents React StrictMode double-invoke from triggering "WebSocket
+ * closed before connection established" errors.
  */
 
 import type { WsMessage, UserRole } from '../types'
@@ -8,8 +12,6 @@ import type { WsMessage, UserRole } from '../types'
 type MessageHandler = (msg: WsMessage) => void
 type ConnectionHandler = (connected: boolean) => void
 
-// When VITE_API_URL is set (production), convert http→ws.
-// In dev, fall back to the same host as the Vite server (proxy handles /ws → backend).
 const BASE_WS_URL = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL as string).replace(/^http/, 'ws')
   : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`
@@ -24,76 +26,38 @@ class WsClient {
   private shouldReconnect = false
   private role: UserRole = 'tech'
   private connected = false
+  private refCount = 0
 
-  private _setConnected(next: boolean) {
-    if (this.connected === next) return
-    this.connected = next
-    this.connectionHandlers.forEach((h) => h(next))
-  }
+  // ---------- public ref-counting API ----------
 
-  connect(role: UserRole) {
+  /** Called by useWebSocket on mount — increments consumers. */
+  acquire(role: UserRole) {
     this.role = role
+    this.refCount++
     this.shouldReconnect = true
-    if (this.socket?.readyState === WebSocket.OPEN || this.socket?.readyState === WebSocket.CONNECTING) {
-      return
-    }
-    this._connect()
-  }
-
-  private _clearPing() {
-    if (this.pingInterval !== null) {
-      clearInterval(this.pingInterval)
-      this.pingInterval = null
+    if (
+      this.socket?.readyState !== WebSocket.OPEN &&
+      this.socket?.readyState !== WebSocket.CONNECTING
+    ) {
+      this._connect()
     }
   }
 
-  private _connect() {
-    this._clearPing()
-    const url = `${BASE_WS_URL}/ws/${this.clientId}?role=${this.role}`
-    this.socket = new WebSocket(url)
-
-    this.socket.onopen = () => {
-      console.log('[WS] Connected')
-      this._setConnected(true)
-      // Keep-alive ping every 25s — stored so it can be cleared on disconnect
-      this.pingInterval = setInterval(() => {
-        if (this.socket?.readyState === WebSocket.OPEN) {
-          this.socket.send('ping')
-        }
-      }, 25_000)
-    }
-
-    this.socket.onmessage = (event) => {
-      if (event.data === 'pong') return
-      try {
-        const msg = JSON.parse(event.data) as WsMessage
-        this.handlers.forEach((h) => h(msg))
-      } catch {
-        // ignore malformed frames
-      }
-    }
-
-    this.socket.onclose = () => {
-      console.log('[WS] Disconnected')
-      this._setConnected(false)
-      this._clearPing()
-      if (this.shouldReconnect) {
-        this.reconnectTimer = setTimeout(() => this._connect(), 3_000)
-      }
-    }
-
-    this.socket.onerror = () => {
-      this.socket?.close()
+  /** Called by useWebSocket on unmount — decrements consumers. Only closes when last. */
+  release() {
+    this.refCount = Math.max(0, this.refCount - 1)
+    if (this.refCount === 0) {
+      this._hardDisconnect()
     }
   }
 
+  /** Force-close regardless of ref count (e.g. logout). */
   disconnect() {
-    this.shouldReconnect = false
-    this._clearPing()
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer)
-    this.socket?.close()
-    this._setConnected(false)
+    this.refCount = 0
+    this._hardDisconnect()
   }
+
+  // ---------- message / connection subscriptions ----------
 
   onMessage(handler: MessageHandler) {
     this.handlers.push(handler)
@@ -112,6 +76,92 @@ class WsClient {
 
   isConnected() {
     return this.connected
+  }
+
+  // ---------- internals ----------
+
+  private _setConnected(next: boolean) {
+    if (this.connected === next) return
+    this.connected = next
+    this.connectionHandlers.forEach((h) => h(next))
+  }
+
+  private _clearPing() {
+    if (this.pingInterval !== null) {
+      clearInterval(this.pingInterval)
+      this.pingInterval = null
+    }
+  }
+
+  private _clearReconnect() {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+  }
+
+  private _hardDisconnect() {
+    this.shouldReconnect = false
+    this._clearPing()
+    this._clearReconnect()
+    if (this.socket) {
+      // Avoid closing a socket that is already CLOSED or CLOSING
+      if (
+        this.socket.readyState === WebSocket.OPEN ||
+        this.socket.readyState === WebSocket.CONNECTING
+      ) {
+        this.socket.close()
+      }
+      this.socket = null
+    }
+    this._setConnected(false)
+  }
+
+  private _connect() {
+    this._clearPing()
+    const url = `${BASE_WS_URL}/ws/${this.clientId}?role=${this.role}`
+    const socket = new WebSocket(url)
+    this.socket = socket
+
+    socket.onopen = () => {
+      // If we were told to disconnect while connecting, close immediately
+      if (!this.shouldReconnect) {
+        socket.close()
+        return
+      }
+      console.log('[WS] Connected')
+      this._setConnected(true)
+      this.pingInterval = setInterval(() => {
+        if (this.socket?.readyState === WebSocket.OPEN) {
+          this.socket.send('ping')
+        }
+      }, 25_000)
+    }
+
+    socket.onmessage = (event) => {
+      if (event.data === 'pong') return
+      try {
+        const msg = JSON.parse(event.data) as WsMessage
+        this.handlers.forEach((h) => h(msg))
+      } catch {
+        // ignore malformed frames
+      }
+    }
+
+    socket.onclose = () => {
+      if (this.socket !== socket) return // stale event from old socket
+      console.log('[WS] Disconnected')
+      this._setConnected(false)
+      this._clearPing()
+      if (this.shouldReconnect && this.refCount > 0) {
+        this.reconnectTimer = setTimeout(() => this._connect(), 3_000)
+      }
+    }
+
+    socket.onerror = () => {
+      // onerror is always followed by onclose; just let onclose handle reconnect
+      socket.close()
+    }
   }
 }
 

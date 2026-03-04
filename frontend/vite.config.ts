@@ -52,8 +52,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Proxy all backend REST routes through Vite to avoid IPv6/CORS issues
-      '^/(health|tickets|approval|logs|kpis|sync|workflow|agent)': {
+      // Proxy all backend REST routes through Vite to avoid IPv6/CORS issues.
+      // Covers: health, tickets, approval, logs, kpis, sync,
+      //         workflow (POST /workflow/run), workflows (GET /workflows/{id}/...),
+      //         agent, analytics, knowledge, frontend-errors, demo, admin
+      '^/(health|tickets|approval|logs|kpis|sync|workflow|workflows|agent|analytics|knowledge|frontend-errors|demo|admin)': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
