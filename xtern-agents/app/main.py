@@ -595,7 +595,7 @@ def get_ticket(ticket_id: str, db: Session = Depends(get_db)):
     approvals = db.query(ApprovalRecord).filter(ApprovalRecord.ticket_id == ticket_id).all()
     return {
         "ticket": _row_to_dict(ticket),
-        "decision_logs": [_row_to_dict(l) for l in logs],
+        "decision_logs": [_row_to_dict(log) for log in logs],
         "approvals": [_row_to_dict(a) for a in approvals],
     }
 
@@ -817,7 +817,7 @@ def get_logs(
         query = query.filter(DecisionLog.status == status)
     total = query.count()
     logs = query.offset(offset).limit(limit).all()
-    return {"total": total, "logs": [_row_to_dict(l) for l in logs]}
+    return {"total": total, "logs": [_row_to_dict(log) for log in logs]}
 
 
 @app.get("/logs/export")

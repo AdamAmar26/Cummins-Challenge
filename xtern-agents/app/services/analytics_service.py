@@ -89,7 +89,7 @@ def build_overview(db: Session, *, window: str = "24h", bucket: str = "hour") ->
     tickets = db.query(ServiceTicket).all()
     events = db.query(WorkflowEvent).all()
 
-    logs_in_window = [l for l in logs if (_as_utc(l.timestamp) or now) >= start]
+    logs_in_window = [log for log in logs if (_as_utc(log.timestamp) or now) >= start]
     approvals_in_window = [a for a in approvals if (_as_utc(a.created_at) or now) >= start]
     events_in_window = [e for e in events if (_as_utc(e.timestamp) or now) >= start]
 
@@ -115,7 +115,7 @@ def build_overview(db: Session, *, window: str = "24h", bucket: str = "hour") ->
             resolved_bucket[_bucket_key(ts, bucket)] += 1
 
     # Approval turnaround
-    logs_by_id = {l.id: l for l in logs}
+    logs_by_id = {log.id: log for log in logs}
     approval_turnaround_bucket: dict[datetime, list[float]] = defaultdict(list)
     for approval in approvals_in_window:
         decision_log = logs_by_id.get(approval.decision_log_id)
@@ -233,7 +233,7 @@ def build_approval_sla(db: Session, *, window: str = "24h", bucket: str = "hour"
     bucket = "day" if bucket == "day" else "hour"
 
     approvals = [a for a in db.query(ApprovalRecord).all() if (_as_utc(a.created_at) or now) >= start]
-    logs_by_id = {l.id: l for l in db.query(DecisionLog).all()}
+    logs_by_id = {log.id: log for log in db.query(DecisionLog).all()}
 
     grouped: dict[datetime, list[float]] = defaultdict(list)
     breaches: dict[datetime, int] = defaultdict(int)

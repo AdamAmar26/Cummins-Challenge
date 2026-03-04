@@ -1,7 +1,7 @@
 import json
 
 from app.schemas.agent_outputs import EvidenceOutput
-from app.services.ollama_client import OllamaError, generate
+from app.services.ollama_client import generate
 
 AGENT_VERSION = "v2"
 
