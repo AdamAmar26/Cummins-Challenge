@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch } from 'lucide-react'
-import { fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/api'
+import { fetchTicketDetail, fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/api'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonCard } from '../../components/Skeleton'
 import type {
+  ServiceTicket,
   TicketStatus,
   WorkflowEventView,
   WorkflowLatestView,
@@ -21,6 +22,7 @@ export default function TicketDetail() {
   const location = useLocation()
   const navigate = useNavigate()
 
+  const [ticket, setTicket] = useState<ServiceTicket | null>(null)
   const [latest, setLatest] = useState<WorkflowLatestView | null>(null)
   const [timelineWorkflowId, setTimelineWorkflowId] = useState<string | null>(null)
   const [timelineEvents, setTimelineEvents] = useState<WorkflowEventView[]>([])
@@ -31,27 +33,22 @@ export default function TicketDetail() {
   const [startingWork, setStartingWork] = useState(false)
   const [resolving, setResolving] = useState(false)
 
-  // Workflow result may be passed via navigation state (fresh analysis)
   const passedResult = location.state?.result as WorkflowResult | undefined
 
   const load = useCallback(async () => {
     if (!ticketId) return
     setFetchError(null)
     setFetchErrorKind(null)
-    try {
-      const [latestRes, timelineRes] = await Promise.allSettled([
-        fetchWorkflowLatest(ticketId),
-        fetchTicketWorkflowTimeline(ticketId),
-      ])
 
-      if (latestRes.status === 'fulfilled') {
-        setLatest(latestRes.value)
-      } else {
-        // Distinguish HTTP 404 (not found) from a network / server error
-        const err = latestRes.reason as { response?: { status?: number }; code?: string }
-        const status = err?.response?.status
+    try {
+      // Primary: fetch the ticket itself (always works if ticket exists)
+      let ticketData: { ticket: ServiceTicket } | null = null
+      try {
+        ticketData = await fetchTicketDetail(ticketId)
+      } catch (err: unknown) {
+        const status = (err as { response?: { status?: number } })?.response?.status
         if (status === 404) {
-          setFetchError('Ticket not found or no analysis available yet.')
+          setFetchError('This ticket does not exist.')
           setFetchErrorKind('not_found')
         } else {
           setFetchError('Could not reach the server. Check your connection.')
@@ -60,10 +57,25 @@ export default function TicketDetail() {
         return
       }
 
-      // Timeline failure is non-fatal — just skip it
-      if (timelineRes.status === 'fulfilled') {
-        setTimelineWorkflowId(timelineRes.value.workflow_id)
-        setTimelineEvents(timelineRes.value.events)
+      setTicket(ticketData.ticket)
+
+      // Enrichment: try workflow latest (non-fatal if 404 — ticket may not have been analyzed yet)
+      try {
+        const latestData = await fetchWorkflowLatest(ticketId)
+        setLatest(latestData)
+        // Use the richer ticket data from workflow/latest if available
+        if (latestData.ticket) setTicket(latestData.ticket)
+      } catch {
+        // 404 or server error — just skip, the ticket still renders
+      }
+
+      // Enrichment: try workflow timeline (non-fatal)
+      try {
+        const timelineData = await fetchTicketWorkflowTimeline(ticketId)
+        setTimelineWorkflowId(timelineData.workflow_id)
+        setTimelineEvents(timelineData.events)
+      } catch {
+        // skip
       }
     } finally {
       setLoading(false)
@@ -93,7 +105,6 @@ export default function TicketDetail() {
     })
   }
 
-  const ticket = latest?.ticket
   const approvals = latest?.approvals ?? []
   const workflowResult: WorkflowResult | null = passedResult ?? (
     latest
@@ -306,6 +317,17 @@ export default function TicketDetail() {
           >
             {resolving ? 'Marking Resolved…' : 'Mark Resolved'}
           </button>
+        )}
+
+        {/* No workflow results yet — show informational message */}
+        {!workflowResult && !passedResult && ticket && (
+          <div className="card border-blue-100 bg-blue-50 text-center py-6">
+            <Clock size={28} className="mx-auto text-blue-400 mb-2" />
+            <p className="text-sm font-medium text-blue-800">No AI analysis available yet</p>
+            <p className="text-xs text-blue-600 mt-1">
+              The workflow has not been run for this ticket, or results are still processing.
+            </p>
+          </div>
         )}
 
         {/* Triage results */}

@@ -10,27 +10,29 @@ vi.mock('../../hooks/useWebSocket', () => ({
   useWebSocket: () => false,
 }))
 
+const ticketObj = {
+  id: 3,
+  ticket_id: 'ticket-123',
+  workflow_id: 'wf-123',
+  status: 'IN_PROGRESS',
+  priority: 'medium',
+  issue_text: 'Overheating warning',
+  location_context: 'Construction site',
+  assigned_tech: 'Tech C',
+  assigned_supervisor: null,
+  evidence_json: '{"fault_codes":["146"]}',
+  offline_created: false,
+  created_at: '2026-03-03T00:00:00Z',
+  updated_at: null,
+  synced_at: null,
+}
+
 describe('TicketDetail', () => {
   it('loads latest workflow outputs and shows evidence suggestions after refresh', async () => {
     server.use(
-      http.get('*/tickets/ticket-123/workflow/latest', () =>
+      http.get('*/tickets/:ticketId/workflow/latest', () =>
         HttpResponse.json({
-          ticket: {
-            id: 3,
-            ticket_id: 'ticket-123',
-            workflow_id: 'wf-123',
-            status: 'IN_PROGRESS',
-            priority: 'medium',
-            issue_text: 'Overheating warning',
-            location_context: 'Construction site',
-            assigned_tech: 'Tech C',
-            assigned_supervisor: null,
-            evidence_json: '{"fault_codes":["146"]}',
-            offline_created: false,
-            created_at: '2026-03-03T00:00:00Z',
-            updated_at: null,
-            synced_at: null,
-          },
+          ticket: ticketObj,
           outputs: {
             knowledge: {
               matched_codes: [],
@@ -74,7 +76,7 @@ describe('TicketDetail', () => {
           approvals: [],
         }),
       ),
-      http.get('*/tickets/ticket-123/workflow/timeline', () =>
+      http.get('*/tickets/:ticketId/workflow/timeline', () =>
         HttpResponse.json({
           workflow_id: 'wf-123',
           ticket_id: 'ticket-123',
@@ -112,6 +114,13 @@ describe('TicketDetail', () => {
           ],
         }),
       ),
+      http.get('*/tickets/:ticketId', () =>
+        HttpResponse.json({
+          ticket: ticketObj,
+          decision_logs: [],
+          approvals: [],
+        }),
+      ),
     )
 
     renderWithRoute(<TicketDetail />, '/field/ticket/:ticketId', '/field/ticket/ticket-123')
@@ -120,5 +129,47 @@ describe('TicketDetail', () => {
     expect(await screen.findByText('coolant level visual')).toBeInTheDocument()
     expect(await screen.findByText('Live Workflow')).toBeInTheDocument()
     expect(await screen.findByText('AGENT COMPLETED')).toBeInTheDocument()
+  })
+
+  it('shows ticket info even when workflow/latest returns 404', async () => {
+    server.use(
+      http.get('*/tickets/:ticketId/workflow/latest', () =>
+        new HttpResponse(null, { status: 404 }),
+      ),
+      http.get('*/tickets/:ticketId/workflow/timeline', () =>
+        new HttpResponse(null, { status: 404 }),
+      ),
+      http.get('*/tickets/:ticketId', () =>
+        HttpResponse.json({
+          ticket: ticketObj,
+          decision_logs: [],
+          approvals: [],
+        }),
+      ),
+    )
+
+    renderWithRoute(<TicketDetail />, '/field/ticket/:ticketId', '/field/ticket/ticket-123')
+
+    expect(await screen.findByText('ticket-123')).toBeInTheDocument()
+    expect(await screen.findByText('No AI analysis available yet')).toBeInTheDocument()
+  })
+
+  it('shows not found when the ticket itself 404s', async () => {
+    server.use(
+      http.get('*/tickets/:ticketId/workflow/latest', () =>
+        new HttpResponse(null, { status: 404 }),
+      ),
+      http.get('*/tickets/:ticketId/workflow/timeline', () =>
+        new HttpResponse(null, { status: 404 }),
+      ),
+      http.get('*/tickets/:ticketId', () =>
+        new HttpResponse(JSON.stringify({ detail: 'Ticket not found' }), { status: 404 }),
+      ),
+    )
+
+    renderWithRoute(<TicketDetail />, '/field/ticket/:ticketId', '/field/ticket/missing-ticket')
+
+    expect(await screen.findByText('Ticket not found')).toBeInTheDocument()
+    expect(await screen.findByText(/does not exist/)).toBeInTheDocument()
   })
 })
