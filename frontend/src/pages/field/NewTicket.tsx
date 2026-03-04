@@ -44,6 +44,192 @@ const FAN_BELT_OPTIONS = ['normal', 'loose', 'tight', 'frayed'] as const
 const OIL_COLOR_OPTIONS = ['normal_dark', 'milky', 'foamy'] as const
 const VISIBLE_LEAK_OPTIONS = ['none', 'coolant', 'oil', 'mixed'] as const
 
+// Demo ticket scenarios with template data
+const DEMO_SCENARIOS = [
+  {
+    id: 'overheating_critical',
+    title: 'Critical Engine Overheating',
+    description: 'High coolant temperature with visible steam - requires immediate escalation',
+    data: {
+      issueText: 'Engine temperature gauge in red zone. Steam visible from under hood. Engine making knocking noise.',
+  location: 'Remote construction site',
+    priority: 'high',
+      faultCodes: ['151', '195'],
+      coolantTemp: '113',
+      oilTemp: '126',
+      oilLevel: 'normal',
+  coolantLevelVisual: 'low',
+      radiatorCapCondition: 'normal',
+ hoseLeakInspection: 'none',
+      fanBeltTension: 'normal',
+ oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'none',
+    ambientTemp: '31',
+      batteryVoltage: '24.2',
+    engineHours: '3200',
+      rpmAtFault: '800',
+      loadPct: '78',
+      notes: 'Engine overheating with steam emission and knocking - possible head gasket failure or coolant loss.',
+    },
+  },
+  {
+    id: 'low_oil_critical',
+    title: 'Critical Low Oil Pressure',
+    description: 'Oil pressure critically low with audible engine noise - safety critical',
+ data: {
+      issueText: 'Low oil pressure warning light flashing. Engine running rough, unusual tapping noise.',
+      location: 'Mining operation',
+      priority: 'high',
+      faultCodes: ['415', '143'],
+      coolantTemp: '83',
+      oilTemp: '95',
+      oilLevel: 'critically_low',
+   coolantLevelVisual: 'normal',
+    radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'none',
+    fanBeltTension: 'normal',
+      oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'none',
+      ambientTemp: '28',
+      batteryVoltage: '24.5',
+      engineHours: '2800',
+  rpmAtFault: '1200',
+      loadPct: '85',
+      notes: 'Critically low oil pressure with engine tapping noise indicates imminent bearing failure risk.',
+    },
+  },
+  {
+    id: 'coolant_leak',
+    title: 'Coolant Leak Detection',
+    description: 'Visible coolant leak with temperature rise - moderate priority',
+    data: {
+      issueText: 'Coolant puddle under engine after overnight parking. No warning lights yet.',
+      location: 'Highway roadside',
+      priority: 'medium',
+      faultCodes: [],
+      coolantTemp: '102',
+      oilTemp: '98',
+      oilLevel: 'normal',
+      coolantLevelVisual: 'low',
+      radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'minor',
+      fanBeltTension: 'normal',
+    oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'coolant',
+      ambientTemp: '32',
+ batteryVoltage: '24.0',
+      engineHours: '5500',
+      rpmAtFault: '800',
+      loadPct: '45',
+      notes: 'Visible green/orange coolant under engine. Temperature stable but leak requires attention.',
+    },
+  },
+  {
+    id: 'fuel_system_fault',
+    title: 'Fuel System Pressure Loss',
+    description: 'Low fuel pressure with engine derate - operational impact',
+    data: {
+      issueText: 'Fuel rail pressure fault. Engine derated. White smoke from exhaust under load.',
+      location: 'Quarry operation',
+      priority: 'high',
+   faultCodes: ['157', '559', '2634'],
+      coolantTemp: '85',
+      oilTemp: '92',
+  oilLevel: 'normal',
+      coolantLevelVisual: 'normal',
+      radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'none',
+      fanBeltTension: 'normal',
+      oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'none',
+      ambientTemp: '35',
+      batteryVoltage: '24.0',
+      engineHours: '4100',
+      rpmAtFault: '1500',
+      loadPct: '72',
+    notes: 'Multiple fuel system fault codes with white exhaust smoke under load - fuel pressure or injector issue.',
+    },
+  },
+  {
+    id: 'electrical_fault',
+    title: 'Electrical System Failure',
+    description: 'Low battery voltage with multiple electrical codes',
+    data: {
+issueText: 'ECM fault light ON. Multiple fault codes appearing simultaneously. Engine running erratically.',
+      location: 'Remote construction site',
+      priority: 'high',
+      faultCodes: ['111', '227'],
+   coolantTemp: '82',
+      oilTemp: '88',
+      oilLevel: 'normal',
+      coolantLevelVisual: 'normal',
+      radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'none',
+      fanBeltTension: 'normal',
+      oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'none',
+      ambientTemp: '30',
+      batteryVoltage: '11.1',
+      engineHours: '6200',
+      rpmAtFault: '800',
+      loadPct: '20',
+      notes: 'Low battery voltage (11.1V) with ECM critical failure code - alternator or battery failure.',
+    },
+  },
+  {
+    id: 'turbo_fault',
+    title: 'Turbocharger Boost Loss',
+    description: 'Reduced boost pressure with power derate',
+    data: {
+      issueText: 'Engine lacking power. Black smoke from exhaust. Boost pressure lower than normal.',
+      location: 'Desert construction site',
+      priority: 'medium',
+ faultCodes: ['125', '3714'],
+      coolantTemp: '94',
+      oilTemp: '110',
+      oilLevel: 'normal',
+      coolantLevelVisual: 'normal',
+      radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'none',
+      fanBeltTension: 'tight',
+      oilColorCheck: 'normal_dark',
+      visibleLeakInspection: 'none',
+      ambientTemp: '38',
+      batteryVoltage: '24.3',
+  engineHours: '3900',
+      rpmAtFault: '1800',
+   loadPct: '68',
+      notes: 'Low boost pressure with black exhaust smoke indicates turbo seal leak or wastegate issue.',
+    },
+  },
+  {
+    id: 'preventive_maintenance',
+    title: 'Preventive Maintenance (Low Priority)',
+    description: 'Scheduled service - should not escalate',
+    data: {
+      issueText: 'Scheduled 500-hour service due. Oil change and filter replacement needed.',
+      location: 'Quarry operation',
+  priority: 'low',
+faultCodes: [],
+    coolantTemp: '84',
+      oilTemp: '86',
+  oilLevel: 'normal',
+      coolantLevelVisual: 'normal',
+      radiatorCapCondition: 'normal',
+      hoseLeakInspection: 'none',
+      fanBeltTension: 'normal',
+      oilColorCheck: 'normal_dark',
+ visibleLeakInspection: 'none',
+      ambientTemp: '28',
+      batteryVoltage: '24.0',
+      engineHours: '4000',
+      rpmAtFault: '800',
+      loadPct: '30',
+      notes: 'Routine maintenance window - all systems normal.',
+    },
+  },
+]
+
 export default function NewTicket() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -71,6 +257,7 @@ export default function NewTicket() {
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showDemoModal, setShowDemoModal] = useState(false)
 
   const toggleFaultCode = (code: string) => {
     setFaultCodes((prev) =>
@@ -84,6 +271,33 @@ export default function NewTicket() {
       setFaultCodes((prev) => [...prev, c])
       setCustomCode('')
     }
+  }
+
+  const loadDemoTicket = (scenarioId: string) => {
+    const scenario = DEMO_SCENARIOS.find((s) => s.id === scenarioId)
+    if (!scenario) return
+
+    const d = scenario.data
+    setIssueText(d.issueText)
+    setLocation(d.location)
+    setPriority(d.priority as 'low' | 'medium' | 'high')
+ setFaultCodes(d.faultCodes)
+    setCoolantTemp(d.coolantTemp)
+    setOilTemp(d.oilTemp)
+    setOilLevel(d.oilLevel)
+    setCoolantLevelVisual(d.coolantLevelVisual)
+    setRadiatorCapCondition(d.radiatorCapCondition)
+    setHoseLeakInspection(d.hoseLeakInspection)
+    setFanBeltTension(d.fanBeltTension)
+    setOilColorCheck(d.oilColorCheck)
+    setVisibleLeakInspection(d.visibleLeakInspection)
+    setAmbientTemp(d.ambientTemp)
+    setBatteryVoltage(d.batteryVoltage)
+    setEngineHours(d.engineHours)
+    setRpmAtFault(d.rpmAtFault)
+    setLoadPct(d.loadPct)
+    setNotes(d.notes)
+    setShowDemoModal(false)
   }
 
   const buildEvidence = () => {
@@ -280,6 +494,49 @@ export default function NewTicket() {
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
             ⚡ Offline mode — ticket will be synced when connectivity returns
           </div>
+        )}
+
+     {/* Demo Ticket Loader Button */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+   onClick={() => setShowDemoModal(true)}
+   className="btn-secondary flex items-center gap-2"
+  >
+            <AlertCircle size={16} />
+ Load Demo Ticket
+     </button>
+     </div>
+
+        {/* Demo Modal */}
+        {showDemoModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+ <div className="rounded-xl bg-white shadow-xl max-w-lg w-full mx-4 max-h-[80vh] overflow-y-auto">
+    <div className="sticky top-0 bg-white border-b p-4 flex items-center justify-between">
+    <h2 className="text-lg font-bold">Select Demo Scenario</h2>
+     <button
+          type="button"
+        onClick={() => setShowDemoModal(false)}
+     className="text-gray-500 hover:text-gray-700"
+       >
+      ✕
+     </button>
+       </div>
+     <div className="p-4 space-y-2">
+         {DEMO_SCENARIOS.map((scenario) => (
+      <button
+              key={scenario.id}
+           type="button"
+              onClick={() => loadDemoTicket(scenario.id)}
+   className="w-full text-left p-3 rounded-lg border border-gray-200 hover:border-blue-500 hover:bg-blue-50 transition"
+           >
+     <div className="font-semibold text-gray-900">{scenario.title}</div>
+  <div className="text-sm text-gray-600 mt-1">{scenario.description}</div>
+          </button>
+ ))}
+              </div>
+ </div>
+     </div>
         )}
 
         {/* Issue description */}
