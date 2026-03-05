@@ -84,9 +84,12 @@ export default function TicketDetail() {
   const approvals = latest?.approvals ?? []
   const workflowResult: WorkflowResult | null = passedResult ?? (
     latest ? {
-      knowledge: latest.outputs.knowledge ?? null, evidence: latest.outputs.evidence ?? null,
-      triage: latest.outputs.triage ?? null, escalation: latest.outputs.escalation ?? { escalation_required: false, reason_codes: [], required_role: 'none', approval_required_for_actions: [] },
-      status: ticket?.status ?? '', next_action: '',
+      knowledge: latest.outputs?.knowledge ?? null,
+      evidence: latest.outputs?.evidence ?? null,
+      triage: latest.outputs?.triage ?? null,
+      escalation: latest.outputs?.escalation ?? { escalation_required: false, reason_codes: [], required_role: 'none', approval_required_for_actions: [] },
+      status: ticket?.status ?? '',
+      next_action: '',
     } : null
   )
 
