@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
-  ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch,
+  ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch, Check,
 } from 'lucide-react'
 import { fetchTicketDetail, fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/dataService'
 import { useWebSocket } from '../../hooks/useWebSocket'
@@ -165,20 +165,67 @@ export default function TicketDetail() {
       <BackHeader />
 
       <PageContainer as="main" className="space-y-4 animate-content-reveal max-w-2xl">
-        {/* Status + priority header */}
+        {/* Lifecycle Stepper */}
         {ticket && (
           <Card>
-            <CardContent className="pt-4 flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground mb-1">Status</p>
+            <CardContent className="pt-5 pb-4">
+              <div className="flex items-center justify-between mb-4">
                 <StatusBadge status={ticket.status} />
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    'text-[10px] font-semibold uppercase',
+                    ticket.priority === 'high'
+                      ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                      : ticket.priority === 'medium'
+                      ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                  )}
+                >
+                  {ticket.priority} priority
+                </Badge>
               </div>
-              <div className="text-right">
-                <p className="text-xs text-muted-foreground mb-1">Priority</p>
-                <span className={cn('text-sm font-bold capitalize', ticket.priority === 'high' ? 'text-destructive' : ticket.priority === 'medium' ? 'text-amber-600' : 'text-emerald-600')}>
-                  {ticket.priority}
-                </span>
-              </div>
+              {(() => {
+                const STEPS: { status: TicketStatus; label: string }[] = [
+                  { status: 'DRAFT', label: 'Filed' },
+                  { status: 'TRIAGING', label: 'AI Triage' },
+                  { status: 'PENDING_APPROVAL', label: 'Review' },
+                  { status: 'APPROVED', label: 'Approved' },
+                  { status: 'IN_PROGRESS', label: 'In Progress' },
+                  { status: 'RESOLVED', label: 'Resolved' },
+                ]
+                const ORDER = ['DRAFT', 'COLLECTING_EVIDENCE', 'TRIAGING', 'PENDING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'RESOLVED']
+                const currentIdx = ORDER.indexOf(ticket.status)
+                return (
+                  <div className="flex items-center gap-0">
+                    {STEPS.map((step, i) => {
+                      const stepIdx = ORDER.indexOf(step.status)
+                      const isCompleted = currentIdx > stepIdx
+                      const isCurrent = ticket.status === step.status || (step.status === 'DRAFT' && ticket.status === 'COLLECTING_EVIDENCE')
+                      return (
+                        <div key={step.status} className="flex items-center flex-1 last:flex-none">
+                          <div className="flex flex-col items-center gap-1">
+                            <div className={cn(
+                              'w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors',
+                              isCompleted ? 'bg-emerald-500 text-white' :
+                              isCurrent ? 'bg-primary text-primary-foreground ring-2 ring-primary/30' :
+                              'bg-muted text-muted-foreground'
+                            )}>
+                              {isCompleted ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                            </div>
+                            <span className={cn('text-[9px] font-medium text-center leading-tight', isCurrent ? 'text-foreground' : 'text-muted-foreground')}>
+                              {step.label}
+                            </span>
+                          </div>
+                          {i < STEPS.length - 1 && (
+                            <div className={cn('h-0.5 flex-1 mx-1 rounded-full', isCompleted ? 'bg-emerald-500' : 'bg-muted')} />
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
             </CardContent>
           </Card>
         )}

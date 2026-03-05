@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Radio, Clock3, ShieldAlert, FileText, Wifi, WifiOff, Activity, RefreshCw } from 'lucide-react'
+import { Radio, Clock3, ShieldAlert, FileText, WifiOff, Activity, RefreshCw } from 'lucide-react'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { fetchTickets, fetchTicketWorkflowTimeline, fetchWorkflowStatus } from '../../services/dataService'
 import type { ServiceTicket, TicketStatus, WorkflowEventView, WorkflowStatusResponse, WsMessage, WsWorkflowEventMsg } from '../../types'
@@ -163,8 +163,8 @@ export default function LiveOpsTheater() {
       <PageContainer hasBottomNav className="space-y-4 animate-content-reveal">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-xl font-bold">Live Ops Theater</h1>
-            <p className="text-sm text-muted-foreground">Real-time workflow event monitor</p>
+            <h1 className="text-xl font-bold tracking-tight">Live Ops Theater</h1>
+            <p className="text-sm text-muted-foreground">Real-time workflow event monitor &middot; AI agent pipeline visibility</p>
           </div>
           <div className="flex items-center gap-2">
             <Badge
@@ -175,12 +175,17 @@ export default function LiveOpsTheater() {
               )}
               aria-live="polite"
             >
-              {wsConnected
-                ? <Wifi className="h-3 w-3" aria-hidden="true" />
-                : <WifiOff className="h-3 w-3" aria-hidden="true" />}
-              {wsConnected ? 'Connected' : 'Disconnected'}
+              {wsConnected ? (
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+              ) : (
+                <WifiOff className="h-3 w-3" aria-hidden="true" />
+              )}
+              {wsConnected ? 'Live' : 'Disconnected'}
             </Badge>
-            <Button variant="outline" size="sm" onClick={() => loadWorkflowForTicket(selectedTicketId)} aria-label="Refresh events" className="gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => loadWorkflowForTicket(selectedTicketId)} aria-label="Refresh events" className="gap-1.5 cursor-pointer">
               <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
             </Button>
           </div>

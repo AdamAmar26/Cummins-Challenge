@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, Zap, Plus, Trash2, AlertCircle, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { createTicket, runWorkflow } from '../../services/dataService'
@@ -164,18 +164,22 @@ function EvidenceSection({
   loadPct: string; onLoadPct: (v: string) => void
   notes: string; onNotes: (v: string) => void
 }) {
+  const [sensorOpen, setSensorOpen] = useState(false)
+  const [inspectionOpen, setInspectionOpen] = useState(false)
+  const [operationalOpen, setOperationalOpen] = useState(false)
+
   const numField = (label: string, value: string, onChange: (v: string) => void, placeholder: string, min: number, max: number, step = '0.1', colSpan?: string) => (
     <div className={cn('space-y-1.5', colSpan)}>
-      <Label>{label} <span className="text-destructive">*</span></Label>
-      <Input type="number" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} min={min} max={max} step={step} required aria-required="true" />
+      <Label className="text-xs">{label}</Label>
+      <Input type="number" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} min={min} max={max} step={step} />
     </div>
   )
 
   const selectField = (label: string, value: string, onChange: (v: string) => void, options: string[], placeholder: string) => (
     <div className="space-y-1.5">
-      <Label>{label} <span className="text-destructive">*</span></Label>
+      <Label className="text-xs">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-required="true"><SelectValue placeholder={placeholder} /></SelectTrigger>
+        <SelectTrigger><SelectValue placeholder={placeholder} /></SelectTrigger>
         <SelectContent>
           {options.map(o => <SelectItem key={o} value={o}>{o.replace(/_/g, ' ')}</SelectItem>)}
         </SelectContent>
@@ -183,19 +187,22 @@ function EvidenceSection({
     </div>
   )
 
+  const filledSensor = [coolantTemp, oilTemp].filter(Boolean).length
+  const filledInspection = [oilLevel, coolantLevelVisual, radiatorCapCondition, hoseLeakInspection, fanBeltTension, oilColorCheck, visibleLeakInspection].filter(Boolean).length
+  const filledOperational = [ambientTemp, batteryVoltage, engineHours, rpmAtFault, loadPct].filter(Boolean).length
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wide">Evidence Collection</CardTitle>
-        <p className="text-xs text-muted-foreground">
-          All fields are required so AI confidence and risk scoring can vary accurately.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {/* Fault codes */}
-        <div className="space-y-2">
-          <Label>Fault Codes (ECM) <span className="text-destructive">*</span></Label>
-          <div className="grid grid-cols-1 gap-2">
+    <div className="space-y-3">
+      {/* Fault codes — always visible */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold uppercase tracking-wide">Fault Codes (ECM)</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Select any active fault codes from the ECM readout.
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {COMMON_FAULT_CODES.map(({ code, label }) => (
               <div key={code} className="flex items-center gap-2">
                 <Checkbox
@@ -203,25 +210,25 @@ function EvidenceSection({
                   checked={faultCodes.includes(code)}
                   onCheckedChange={() => onToggleFault(code)}
                 />
-                <Label htmlFor={`fault-${code}`} className="text-sm font-normal cursor-pointer">{label}</Label>
+                <Label htmlFor={`fault-${code}`} className="text-xs font-normal cursor-pointer">{label}</Label>
               </div>
             ))}
           </div>
-          <div className="flex gap-2 mt-2">
+          <div className="flex gap-2 mt-1">
             <Input
-              placeholder="Custom code…"
+              placeholder="Custom code..."
               value={customCode}
               onChange={e => onCustomCode(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), onAddCustom())}
               className="flex-1 text-sm"
               aria-label="Add custom fault code"
             />
-            <Button type="button" variant="outline" size="icon" onClick={onAddCustom} aria-label="Add fault code">
+            <Button type="button" variant="outline" size="icon" onClick={onAddCustom} aria-label="Add fault code" className="cursor-pointer">
               <Plus className="h-4 w-4" />
             </Button>
           </div>
           {faultCodes.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div className="flex flex-wrap gap-1.5">
               {faultCodes.map(c => (
                 <Badge key={c} variant="secondary" className="gap-1 text-xs">
                   {c}
@@ -229,7 +236,7 @@ function EvidenceSection({
                     type="button"
                     onClick={() => onToggleFault(c)}
                     aria-label={`Remove fault code ${c}`}
-                    className="ml-0.5 hover:text-destructive transition-colors"
+                    className="ml-0.5 hover:text-destructive transition-colors cursor-pointer"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />
                   </button>
@@ -237,48 +244,119 @@ function EvidenceSection({
               ))}
             </div>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        <Separator />
-
-        {/* Sensor readings grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {numField('Coolant Temp (°C)', coolantTemp, onCoolantTemp, 'e.g. 105', -40, 200)}
-          {numField('Oil Temp (°C)', oilTemp, onOilTemp, 'e.g. 126', -40, 220)}
-          {selectField('Oil Level', oilLevel, onOilLevel, SELECT_OPTIONS.oilLevel, 'Select oil level…')}
-          {selectField('Coolant Level (Visual)', coolantLevelVisual, onCoolantLevelVisual, SELECT_OPTIONS.coolantLevel, 'Select coolant level…')}
-          {selectField('Radiator Cap Condition', radiatorCapCondition, onRadiatorCapCondition, SELECT_OPTIONS.radiatorCap, 'Select cap condition…')}
-          {selectField('Hose Leak Inspection', hoseLeakInspection, onHoseLeakInspection, SELECT_OPTIONS.hoseLeak, 'Select hose result…')}
-          {selectField('Fan Belt Tension', fanBeltTension, onFanBeltTension, SELECT_OPTIONS.fanBelt, 'Select belt condition…')}
-          {selectField('Oil Color Check', oilColorCheck, onOilColorCheck, SELECT_OPTIONS.oilColor, 'Select oil color/texture…')}
-          {selectField('Visible Leak Type', visibleLeakInspection, onVisibleLeakInspection, SELECT_OPTIONS.visibleLeak, 'Select leak observation…')}
-          {numField('Ambient Temp (°C)', ambientTemp, onAmbientTemp, 'e.g. 32', -50, 70)}
-          {numField('Battery Voltage', batteryVoltage, onBatteryVoltage, 'e.g. 24.2', 0, 60)}
-          {numField('Engine Hours', engineHours, onEngineHours, 'e.g. 3200', 0, 200000, '1')}
-          {numField('RPM At Fault', rpmAtFault, onRpmAtFault, 'e.g. 1800', 0, 5000, '1')}
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>Engine Load (%) <span className="text-destructive">*</span></Label>
-            <Input type="number" placeholder="e.g. 78" value={loadPct} onChange={e => onLoadPct(e.target.value)} min={0} max={100} step="1" required aria-required="true" />
+      {/* Sensor Readings — collapsible, optional */}
+      <Card>
+        <button
+          type="button"
+          className="w-full text-left px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors rounded-t-lg"
+          onClick={() => setSensorOpen(!sensorOpen)}
+          aria-expanded={sensorOpen}
+        >
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide">Sensor Readings</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Optional &middot; {filledSensor}/2 filled &middot; Improves AI accuracy
+            </p>
           </div>
-        </div>
+          <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', sensorOpen && 'rotate-180')} />
+        </button>
+        {sensorOpen && (
+          <CardContent className="pt-0 pb-4">
+            <Separator className="mb-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {numField('Coolant Temp (°C)', coolantTemp, onCoolantTemp, 'e.g. 105', -40, 200)}
+              {numField('Oil Temp (°C)', oilTemp, onOilTemp, 'e.g. 126', -40, 220)}
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
-        <Separator />
+      {/* Visual Inspection — collapsible, optional */}
+      <Card>
+        <button
+          type="button"
+          className="w-full text-left px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors rounded-t-lg"
+          onClick={() => setInspectionOpen(!inspectionOpen)}
+          aria-expanded={inspectionOpen}
+        >
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide">Visual Inspection</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Optional &middot; {filledInspection}/7 filled &middot; Checks fluid levels, leaks, belts
+            </p>
+          </div>
+          <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', inspectionOpen && 'rotate-180')} />
+        </button>
+        {inspectionOpen && (
+          <CardContent className="pt-0 pb-4">
+            <Separator className="mb-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {selectField('Oil Level', oilLevel, onOilLevel, SELECT_OPTIONS.oilLevel, 'Select...')}
+              {selectField('Coolant Level (Visual)', coolantLevelVisual, onCoolantLevelVisual, SELECT_OPTIONS.coolantLevel, 'Select...')}
+              {selectField('Radiator Cap Condition', radiatorCapCondition, onRadiatorCapCondition, SELECT_OPTIONS.radiatorCap, 'Select...')}
+              {selectField('Hose Leak Inspection', hoseLeakInspection, onHoseLeakInspection, SELECT_OPTIONS.hoseLeak, 'Select...')}
+              {selectField('Fan Belt Tension', fanBeltTension, onFanBeltTension, SELECT_OPTIONS.fanBelt, 'Select...')}
+              {selectField('Oil Color Check', oilColorCheck, onOilColorCheck, SELECT_OPTIONS.oilColor, 'Select...')}
+              {selectField('Visible Leak Type', visibleLeakInspection, onVisibleLeakInspection, SELECT_OPTIONS.visibleLeak, 'Select...')}
+            </div>
+          </CardContent>
+        )}
+      </Card>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="tech-notes">Additional Notes <span className="text-destructive">*</span></Label>
-          <Textarea
-            id="tech-notes"
-            rows={2}
-            placeholder="Any other observations…"
-            value={notes}
-            onChange={e => onNotes(e.target.value)}
-            required
-            aria-required="true"
-            className="resize-none"
-          />
-        </div>
-      </CardContent>
-    </Card>
+      {/* Operational Data — collapsible, optional */}
+      <Card>
+        <button
+          type="button"
+          className="w-full text-left px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors rounded-t-lg"
+          onClick={() => setOperationalOpen(!operationalOpen)}
+          aria-expanded={operationalOpen}
+        >
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide">Operational Data</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Optional &middot; {filledOperational}/5 filled &middot; Engine hours, RPM, voltage
+            </p>
+          </div>
+          <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', operationalOpen && 'rotate-180')} />
+        </button>
+        {operationalOpen && (
+          <CardContent className="pt-0 pb-4">
+            <Separator className="mb-4" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {numField('Ambient Temp (°C)', ambientTemp, onAmbientTemp, 'e.g. 32', -50, 70)}
+              {numField('Battery Voltage', batteryVoltage, onBatteryVoltage, 'e.g. 24.2', 0, 60)}
+              {numField('Engine Hours', engineHours, onEngineHours, 'e.g. 3200', 0, 200000, '1')}
+              {numField('RPM At Fault', rpmAtFault, onRpmAtFault, 'e.g. 1800', 0, 5000, '1')}
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label className="text-xs">Engine Load (%)</Label>
+                <Input type="number" placeholder="e.g. 78" value={loadPct} onChange={e => onLoadPct(e.target.value)} min={0} max={100} step="1" />
+              </div>
+            </div>
+          </CardContent>
+        )}
+      </Card>
+
+      {/* Notes — always visible, optional */}
+      <Card>
+        <CardContent className="pt-5">
+          <div className="space-y-1.5">
+            <Label htmlFor="tech-notes" className="text-sm font-semibold">Additional Notes</Label>
+            <p className="text-xs text-muted-foreground mb-2">Optional observations, sounds, smells, or context for the AI.</p>
+            <Textarea
+              id="tech-notes"
+              rows={2}
+              placeholder="Any other observations..."
+              value={notes}
+              onChange={e => onNotes(e.target.value)}
+              className="resize-none"
+            />
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
@@ -346,10 +424,7 @@ export default function NewTicket() {
   })
 
   const hasRequiredEvidence = Boolean(
-    issueText.trim() && location && faultCodes.length > 0 && coolantTemp && oilTemp && oilLevel
-    && coolantLevelVisual && radiatorCapCondition && hoseLeakInspection && fanBeltTension
-    && oilColorCheck && visibleLeakInspection && ambientTemp && batteryVoltage
-    && engineHours && rpmAtFault && loadPct && notes.trim()
+    issueText.trim() && location && priority
   )
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -415,16 +490,28 @@ export default function NewTicket() {
         {!isOnline && (
           <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
             <AlertDescription className="text-sm">
-              ⚡ Offline mode — ticket will be saved locally and synced when connectivity returns.
+              Offline mode — ticket will be saved locally and synced when connectivity returns.
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Demo loader */}
-        <div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setShowDemoModal(true)} className="gap-2">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            Load Demo Ticket
+        {/* Progress + Demo row */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
+              <span className="font-medium">Ticket Completeness</span>
+              <span className="tabular-nums">{Math.min(100, Math.round(((issueText.trim() ? 1 : 0) + (location ? 1 : 0) + (priority ? 1 : 0) + Math.min(faultCodes.length, 1) + (coolantTemp ? 0.5 : 0) + (oilTemp ? 0.5 : 0) + (oilLevel ? 0.3 : 0) + (coolantLevelVisual ? 0.3 : 0) + (engineHours ? 0.4 : 0) + (batteryVoltage ? 0.4 : 0) + (notes.trim() ? 0.5 : 0)) / 7 * 100))}%</span>
+            </div>
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+              <div
+                className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
+                style={{ width: `${Math.min(100, Math.round(((issueText.trim() ? 1 : 0) + (location ? 1 : 0) + (priority ? 1 : 0) + Math.min(faultCodes.length, 1) + (coolantTemp ? 0.5 : 0) + (oilTemp ? 0.5 : 0) + (oilLevel ? 0.3 : 0) + (coolantLevelVisual ? 0.3 : 0) + (engineHours ? 0.4 : 0) + (batteryVoltage ? 0.4 : 0) + (notes.trim() ? 0.5 : 0)) / 7 * 100))}%` }}
+              />
+            </div>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setShowDemoModal(true)} className="gap-1.5 flex-shrink-0 cursor-pointer">
+            <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            Demo
           </Button>
         </div>
 

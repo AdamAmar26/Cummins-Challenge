@@ -96,12 +96,12 @@ export default function EscalationQueue() {
       <PageContainer hasBottomNav className="space-y-4 animate-content-reveal">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold">Escalation Queue</h1>
+            <h1 className="text-xl font-bold tracking-tight">Escalation Queue</h1>
             <p className="text-sm text-muted-foreground mt-0.5">
-              {activeItems.length} pending approval{activeItems.length !== 1 ? 's' : ''}
+              {activeItems.length} pending approval{activeItems.length !== 1 ? 's' : ''} requiring supervisor review
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={load} aria-label="Refresh queue" className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={load} aria-label="Refresh queue" className="gap-1.5 cursor-pointer">
             <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
             Refresh
           </Button>
@@ -222,7 +222,7 @@ export default function EscalationQueue() {
                     <Button
                       onClick={() => submit(item.log.id)}
                       disabled={!state?.action || state.submitting}
-                      className="w-full gap-2"
+                      className="w-full gap-2 cursor-pointer"
                     >
                       {state?.submitting ? 'Submitting…' : `Submit ${state?.action ? state.action.replace(/_/g, ' ') : 'Decision'}`}
                     </Button>

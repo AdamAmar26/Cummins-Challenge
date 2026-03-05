@@ -141,26 +141,48 @@ export default function SupervisorDashboard() {
       />
 
       <PageContainer hasBottomNav className="space-y-5 animate-content-reveal">
+        {/* Greeting + Refresh */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">
+              {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'}, {user?.name?.split(' ')[0] ?? 'Supervisor'}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {pending.length} pending approval{pending.length !== 1 ? 's' : ''} &middot; {tickets.filter(t => t.status !== 'RESOLVED').length} active tickets
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            aria-label="Refresh dashboard"
+            className="gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+            Refresh
+          </Button>
+        </div>
+
         {/* Live alerts */}
         {liveAlerts.length > 0 && (
           <Alert variant="destructive">
             <Bell className="h-4 w-4" />
             <AlertDescription>
               <span className="font-semibold">{liveAlerts.length} new escalation{liveAlerts.length > 1 ? 's' : ''} received.</span>{' '}
-              <button onClick={() => navigate('/supervisor/escalations')} className="underline hover:no-underline">Review now</button>
+              <button onClick={() => navigate('/supervisor/escalations')} className="underline hover:no-underline cursor-pointer">Review now</button>
             </AlertDescription>
           </Alert>
         )}
 
-        {/* KPI Cards (section-cards pattern from dashboard-01) */}
+        {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { label: 'Total Tickets', value: tickets.length, icon: FileText, trend: `+${createdToday} today`, colorClass: 'text-primary' },
             { label: 'Pending Approval', value: pending.length, icon: ShieldAlert, trend: `${escalationRate}% escalation rate`, colorClass: 'text-amber-600 dark:text-amber-400' },
-            { label: 'Avg Confidence', value: kpis ? `${kpis.avg_confidence_pct}%` : '—', icon: Gauge, trend: 'AI assessment', colorClass: 'text-sky-600 dark:text-sky-400' },
+            { label: 'Avg Confidence', value: kpis ? `${kpis.avg_confidence_pct}%` : '--', icon: Gauge, trend: 'AI assessment', colorClass: 'text-sky-600 dark:text-sky-400' },
             { label: 'Resolved Today', value: resolvedToday, icon: CheckCircle, trend: `${kpis?.ftfr_estimate_pct ?? 0}% FTFR`, colorClass: 'text-emerald-600 dark:text-emerald-400' },
           ].map(({ label, value, icon: Icon, trend, colorClass }) => (
-            <Card key={label}>
+            <Card key={label} className="hover:shadow-sm transition-shadow cursor-default">
               <CardHeader className="pb-1 pt-4 px-4">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{label}</CardTitle>
@@ -176,26 +198,17 @@ export default function SupervisorDashboard() {
         </div>
 
         {/* Intelligence Panel */}
-        <Card className="bg-foreground text-background border-0 shadow-xl">
-          <CardHeader className="pb-3">
+        <Card className="bg-slate-950 text-white border-0 shadow-xl overflow-hidden relative">
+          <div className="absolute inset-0 bg-gradient-to-br from-sky-500/5 via-transparent to-violet-500/5" />
+          <CardHeader className="pb-3 relative z-10">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-background/60">Operations Intelligence</p>
-                <CardTitle className="text-lg text-background">Service Command Center</CardTitle>
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Operations Intelligence</p>
+                <CardTitle className="text-lg text-white">Service Command Center</CardTitle>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={load}
-                aria-label="Refresh dashboard"
-                className="border-background/20 text-background hover:bg-background/10 hover:text-background gap-1.5"
-              >
-                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
-                Refresh
-              </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 relative z-10">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { label: 'Active Tickets', value: tickets.filter(t => t.status !== 'RESOLVED').length, colorClass: 'text-sky-300' },
@@ -203,8 +216,8 @@ export default function SupervisorDashboard() {
                 { label: 'Resolved', value: `${kpis?.resolved_tickets ?? 0}`, colorClass: 'text-amber-300' },
                 { label: 'Live Events', value: liveEventCount, colorClass: 'text-emerald-300' },
               ].map(({ label, value, colorClass }) => (
-                <div key={label} className="rounded-md border border-background/10 bg-background/5 p-3">
-                  <p className="text-[11px] text-background/50 uppercase tracking-wide">{label}</p>
+                <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
+                  <p className="text-[11px] text-slate-400 uppercase tracking-wide">{label}</p>
                   <p className={cn('text-2xl font-bold tabular-nums mt-1', colorClass)}>{value}</p>
                 </div>
               ))}
@@ -274,14 +287,19 @@ export default function SupervisorDashboard() {
                   key={t.ticket_id}
                   onClick={() => navigate(`/supervisor/ticket/${t.ticket_id}`)}
                   className={cn(
-                    'w-full text-left rounded-md border bg-card p-3.5 transition-all',
-                    'hover:border-primary/40 hover:shadow-sm',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
+                    'w-full text-left rounded-lg border bg-card p-3.5 transition-all cursor-pointer',
+                    'hover:shadow-md hover:-translate-y-0.5',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                    t.priority === 'high'
+                      ? 'border-l-[3px] border-l-destructive'
+                      : t.priority === 'medium'
+                      ? 'border-l-[3px] border-l-amber-400'
+                      : 'border-l-[3px] border-l-emerald-400'
                   )}
                   aria-label={`Ticket ${t.ticket_id}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <span className="text-[11px] font-mono text-muted-foreground truncate">{t.ticket_id}</span>
+                    <span className="text-[10px] font-mono text-muted-foreground truncate">{t.ticket_id.slice(0, 8)}...</span>
                     <StatusBadge status={t.status} />
                   </div>
                   <p className="text-sm font-medium line-clamp-1 mb-2">{t.issue_text}</p>
@@ -290,9 +308,19 @@ export default function SupervisorDashboard() {
                       <Clock3 className="h-3 w-3" aria-hidden="true" />
                       {new Date(t.created_at).toLocaleDateString()}
                     </span>
-                    <span className={cn('font-semibold capitalize', t.priority === 'high' ? 'text-destructive' : t.priority === 'medium' ? 'text-amber-600' : 'text-emerald-600')}>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-semibold uppercase',
+                        t.priority === 'high'
+                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                          : t.priority === 'medium'
+                          ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      )}
+                    >
                       {t.priority}
-                    </span>
+                    </Badge>
                   </div>
                 </button>
               ))}

@@ -9,6 +9,7 @@ import {
   BarChart3,
   TrendingUp,
   Gauge,
+  WifiOff,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -187,27 +188,40 @@ export default function FieldDashboard() {
           </Alert>
         )}
 
+        {/* Greeting */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">
+              {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'}, {user?.name?.split(' ')[0] ?? 'Tech'}
+            </h1>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              {activeTickets.length} active ticket{activeTickets.length !== 1 ? 's' : ''} &middot; {pending.length} awaiting approval
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={load}
+            aria-label="Refresh dashboard"
+            className="gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+            Refresh
+          </Button>
+        </div>
+
         {/* Intelligence Panel */}
-        <Card className="bg-foreground text-background border-0 shadow-xl">
-          <CardHeader className="pb-3">
+        <Card className="bg-slate-950 text-white border-0 shadow-xl overflow-hidden relative">
+          <div className="absolute inset-0 bg-gradient-to-br from-sky-500/5 via-transparent to-violet-500/5" />
+          <CardHeader className="pb-3 relative z-10">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-background/60">Operations Pulse</p>
-                <CardTitle className="text-lg text-background">Live Service Performance</CardTitle>
+                <p className="text-[11px] uppercase tracking-wider text-slate-400">Operations Pulse</p>
+                <CardTitle className="text-lg text-white">Live Service Performance</CardTitle>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={load}
-                aria-label="Refresh dashboard"
-                className="border-background/20 text-background hover:bg-background/10 hover:text-background gap-1.5"
-              >
-                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
-                Refresh
-              </Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 relative z-10">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { label: 'Active', value: activeTickets.length, colorClass: 'text-sky-300' },
@@ -215,77 +229,60 @@ export default function FieldDashboard() {
                 { label: 'High Priority', value: highPriority, colorClass: 'text-rose-300' },
                 { label: 'Evidence Quality', value: `${evidencePct}%`, colorClass: 'text-amber-300' },
               ].map(({ label, value, colorClass }) => (
-                <div key={label} className="rounded-md border border-background/10 bg-background/5 p-3">
-                  <p className="text-[11px] text-background/50 uppercase tracking-wide">{label}</p>
+                <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
+                  <p className="text-[11px] text-slate-400 uppercase tracking-wide">{label}</p>
                   <p className={cn('text-2xl font-bold tabular-nums mt-1', colorClass)}>{value}</p>
                 </div>
               ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-              <div className="rounded-md border border-background/10 bg-background/5 p-3">
+              <div className="rounded-lg border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+                  <p className="text-xs text-slate-300 font-medium flex items-center gap-1">
                     <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Created (7d)
                   </p>
-                  <span className="text-[11px] text-background/50">{createdToday} today</span>
+                  <span className="text-[11px] text-slate-500">{createdToday} today</span>
                 </div>
                 <Sparkline values={createdTrend} colorClass="text-sky-300" />
-                <div className="mt-1 flex justify-between text-[10px] text-background/40">
+                <div className="mt-1 flex justify-between text-[10px] text-slate-600">
                   {trendLabels.map(l => <span key={l}>{l}</span>)}
                 </div>
               </div>
-              <div className="rounded-md border border-background/10 bg-background/5 p-3">
+              <div className="rounded-lg border border-white/10 bg-white/5 p-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+                  <p className="text-xs text-slate-300 font-medium flex items-center gap-1">
                     <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" /> Resolved (7d)
                   </p>
-                  <span className="text-[11px] text-background/50">{resolvedToday} today</span>
+                  <span className="text-[11px] text-slate-500">{resolvedToday} today</span>
                 </div>
                 <Sparkline values={resolvedTrend} colorClass="text-emerald-300" />
-                <div className="mt-1 flex justify-between text-[10px] text-background/40">
+                <div className="mt-1 flex justify-between text-[10px] text-slate-600">
                   {trendLabels.map(l => <span key={l}>{l}</span>)}
                 </div>
               </div>
-              <div className="rounded-md border border-background/10 bg-background/5 p-3 space-y-2">
-                <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+              <div className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
+                <p className="text-xs text-slate-300 font-medium flex items-center gap-1">
                   <Gauge className="h-3.5 w-3.5" aria-hidden="true" /> Operational Tempo
                 </p>
                 <div className="flex items-end justify-between">
                   <div>
-                    <p className="text-[11px] text-background/50">Avg ticket age</p>
+                    <p className="text-[11px] text-slate-500">Avg ticket age</p>
                     <p className="text-xl font-bold text-violet-300 tabular-nums">{avgAgeHours}h</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-background/50">Pending approvals</p>
+                    <p className="text-[11px] text-slate-500">Pending approvals</p>
                     <p className="text-xl font-bold text-amber-300 tabular-nums">{pending.length}</p>
                   </div>
                 </div>
-                <Progress value={evidencePct} className="h-1.5 bg-background/10 [&>div]:bg-gradient-to-r [&>div]:from-sky-400 [&>div]:to-violet-400" />
+                <Progress value={evidencePct} className="h-1.5 bg-white/10 [&>div]:bg-gradient-to-r [&>div]:from-sky-400 [&>div]:to-violet-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { label: 'Active Tickets', value: activeTickets.length, colorClass: 'text-primary' },
-            { label: 'Pending Approval', value: pending.length, colorClass: 'text-amber-600' },
-            { label: 'Resolved', value: resolved.length, colorClass: 'text-emerald-600' },
-            { label: 'High Priority', value: highPriority, colorClass: 'text-destructive' },
-          ].map(({ label, value, colorClass }) => (
-            <Card key={label}>
-              <CardContent className="p-4 text-center">
-                <p className={cn('text-3xl font-bold tabular-nums', colorClass)}>{value}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
         {/* New ticket CTA */}
-        <Button onClick={() => navigate('/field/new')} className="w-full h-12 text-base font-semibold gap-2">
+        <Button onClick={() => navigate('/field/new')} className="w-full h-12 text-base font-semibold gap-2 cursor-pointer shadow-sm">
           <Plus className="h-5 w-5" aria-hidden="true" />
           Report New Issue
         </Button>
@@ -363,14 +360,19 @@ export default function FieldDashboard() {
                   key={ticket.ticket_id}
                   onClick={() => navigate(`/field/ticket/${ticket.ticket_id}`)}
                   className={cn(
-                    'w-full text-left rounded-md border bg-card p-4 transition-all',
-                    'hover:border-primary/40 hover:shadow-sm',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
+                    'w-full text-left rounded-lg border bg-card p-4 transition-all cursor-pointer',
+                    'hover:shadow-md hover:-translate-y-0.5',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                    ticket.priority === 'high'
+                      ? 'border-l-[3px] border-l-destructive hover:border-destructive/40'
+                      : ticket.priority === 'medium'
+                      ? 'border-l-[3px] border-l-amber-400 hover:border-amber-300/40'
+                      : 'border-l-[3px] border-l-emerald-400 hover:border-emerald-300/40'
                   )}
                   aria-label={`View ticket ${ticket.ticket_id}: ${ticket.issue_text.slice(0, 60)}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-mono text-muted-foreground">{ticket.ticket_id}</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">{ticket.ticket_id.slice(0, 8)}...</span>
                     <StatusBadge status={ticket.status} />
                   </div>
                   <p className="text-sm font-medium line-clamp-2 mb-3">{ticket.issue_text}</p>
@@ -394,7 +396,10 @@ export default function FieldDashboard() {
                     </Badge>
                   </div>
                   {ticket.offline_created && (
-                    <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">⚡ Created offline</p>
+                    <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                      <WifiOff className="h-3 w-3" aria-hidden="true" />
+                      Created offline
+                    </p>
                   )}
                 </button>
               ))}

@@ -102,14 +102,14 @@ export default function AuditLog() {
       <PageContainer hasBottomNav className="space-y-4 animate-content-reveal">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <h1 className="text-xl font-bold">Audit Log</h1>
-            <p className="text-sm text-muted-foreground">{total} decision records</p>
+            <h1 className="text-xl font-bold tracking-tight">Audit Log</h1>
+            <p className="text-sm text-muted-foreground">{total} decision records &middot; Full AI agent audit trail</p>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={load} aria-label="Refresh" className="gap-1.5">
+            <Button variant="outline" size="sm" onClick={load} aria-label="Refresh" className="gap-1.5 cursor-pointer">
               <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
             </Button>
-            <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1.5">
+            <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1.5 cursor-pointer">
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV
             </Button>
