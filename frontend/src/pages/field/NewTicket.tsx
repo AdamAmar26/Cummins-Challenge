@@ -468,8 +468,11 @@ export default function NewTicket() {
       // Save offline if backend is unreachable
       await db.tickets.add({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, status: 'DRAFT', assigned_tech: user?.name, offline_created: true, created_at: new Date().toISOString(), synced: false })
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
-      setError('Backend is starting up or unreachable — ticket saved locally and will sync when connection is restored.')
-      setTimeout(() => navigate('/field'), 2500)
+      const isOffline = (err as Error & { isBackendOffline?: boolean })?.isBackendOffline
+      setError(isOffline
+        ? 'Backend is not running. Run START_BACKEND.ps1, then retry. Ticket saved locally for sync.'
+        : 'Backend error — ticket saved locally and will sync when connection is restored.')
+      setTimeout(() => navigate('/field'), 3000)
     } finally {
       clearTimeout(slowTimer)
       setSubmitting(false)

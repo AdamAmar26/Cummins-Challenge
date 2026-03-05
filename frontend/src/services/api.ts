@@ -17,13 +17,13 @@ import type {
 } from '../types'
 import { supabase } from '../lib/supabase'
 
-// Empty string → uses Vite dev-server proxy (vite.config.ts).
-// Set VITE_BACKEND_URL in production to point at the Render backend.
+// Backend URL: http://localhost:8000 for local dev, or a tunnel URL for remote.
+// Falls back to same-origin (dev proxy) when not set.
 const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? import.meta.env.VITE_API_URL ?? ''
 
 export const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 120_000,
+  timeout: 30_000,   // 30s — local backend should respond quickly
   headers: { 'Content-Type': 'application/json' },
 })
 
@@ -39,6 +39,22 @@ api.interceptors.request.use(async (config) => {
   }
   return config
 })
+
+// Intercept errors and give clear messages for common failure modes.
+api.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    if (!error.response) {
+      // Network error / connection refused — backend is not running
+      const friendly = new Error(
+        'Cannot reach the backend. Make sure START_BACKEND.ps1 is running at http://localhost:8000.'
+      )
+      ;(friendly as Error & { isBackendOffline: boolean }).isBackendOffline = true
+      return Promise.reject(friendly)
+    }
+    return Promise.reject(error)
+  }
+)
 
 // ---- Tickets ----
 
@@ -87,7 +103,7 @@ export async function runWorkflow(payload: {
   evidence: Record<string, unknown>
   location_context?: string
 }): Promise<WorkflowResult> {
-  const res = await api.post('/workflow/run', payload, { timeout: 420_000 })
+  const res = await api.post('/workflow/run', payload, { timeout: 180_000 })
   return res.data
 }
 

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { useBackendStatus } from '../../hooks/useBackendStatus'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonDashboard } from '../../components/Skeleton'
 import { fetchTickets } from '../../services/dataService'
@@ -70,6 +71,7 @@ export default function FieldDashboard() {
   const { isDark, toggle: toggleTheme } = useTheme()
   const navigate = useNavigate()
   const isOnline = useOnlineStatus()
+  const backendStatus = useBackendStatus()
   const [tickets, setTickets] = useState<ServiceTicket[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -184,11 +186,20 @@ export default function FieldDashboard() {
       />
 
       <PageContainer className="space-y-5 animate-content-reveal">
-        {backendWaking && (
+        {backendStatus === 'offline' && (
+          <Alert className="border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200">
+            <AlertDescription className="text-sm">
+              <span className="font-semibold">Local backend is not running.</span> Run{' '}
+              <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded text-xs font-mono">START_BACKEND.ps1</code>{' '}
+              from the project root to enable AI ticket analysis and creation. Ticket reads from Supabase still work.
+            </AlertDescription>
+          </Alert>
+        )}
+        {backendStatus === 'online' && backendWaking && (
           <Alert className="border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
             <AlertDescription className="flex items-center gap-2 text-sm">
               <RefreshCw className="h-4 w-4 animate-spin shrink-0" />
-              Backend is waking up (free tier) — data will load in a few seconds. Please wait…
+              Loading data…
             </AlertDescription>
           </Alert>
         )}

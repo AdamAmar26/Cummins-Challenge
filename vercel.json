@@ -28,14 +28,14 @@
     "env": {
       "VITE_SUPABASE_URL": "https://iferxttshbljsxrkedpk.supabase.co",
       "VITE_SUPABASE_ANON_KEY": "sb_publishable_nqmSRwTg9X03FU8F8gBhfQ_zvUjmbY4",
-      "VITE_BACKEND_URL": "https://xtern-cummins-challenge.onrender.com",
-      "VITE_API_URL": "https://xtern-cummins-challenge.onrender.com"
+      "VITE_BACKEND_URL": "http://localhost:8000",
+      "VITE_API_URL": "http://localhost:8000"
     }
   },
   "env": {
     "VITE_SUPABASE_URL": "https://iferxttshbljsxrkedpk.supabase.co",
     "VITE_SUPABASE_ANON_KEY": "sb_publishable_nqmSRwTg9X03FU8F8gBhfQ_zvUjmbY4",
-    "VITE_BACKEND_URL": "https://xtern-cummins-challenge.onrender.com",
-    "VITE_API_URL": "https://xtern-cummins-challenge.onrender.com"
+    "VITE_BACKEND_URL": "http://localhost:8000",
+    "VITE_API_URL": "http://localhost:8000"
   }
 }
