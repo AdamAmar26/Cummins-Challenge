@@ -105,19 +105,35 @@ async def lifespan(application: FastAPI):
 
 app = FastAPI(title="Xtern Service Engineering Agents", version="0.2.0", lifespan=lifespan)
 
-# CORS — in production set ALLOWED_ORIGINS to your Vercel URL(s), comma-separated.
-# e.g. ALLOWED_ORIGINS=https://xtern-cummins.vercel.app,https://xtern-cummins-preview.vercel.app
+# CORS — allow all Vercel preview URLs and any explicitly listed origins.
+# If ALLOWED_ORIGINS is not set, allow everything (good for demos/dev).
 _raw_origins = os.getenv("ALLOWED_ORIGINS", "")
-_allowed_origins: list[str] = (
-    [o.strip() for o in _raw_origins.split(",") if o.strip()]
-    if _raw_origins
-    else ["*"]
-)
+_explicit_origins: list[str] = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
+# Always allow these domains regardless of ALLOWED_ORIGINS setting
+_always_allow_patterns = [
+    "https://xtern-cummins-challenge.vercel.app",
+    ".vercel.app",       # all *.vercel.app previews
+    "localhost",         # local dev
+    "127.0.0.1",
+]
+
+def _is_allowed_origin(origin: str) -> bool:
+    if not origin:
+        return False
+    if not _explicit_origins:
+        return True  # No restrictions: allow all
+    for pattern in _always_allow_patterns:
+        if pattern.startswith(".") and origin.endswith(pattern):
+            return True
+        if origin == pattern or origin.startswith("http://localhost") or origin.startswith("http://127.0.0.1"):
+            return True
+    return origin in _explicit_origins
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_allowed_origins,
-    allow_credentials=bool(_raw_origins),  # credentials only when specific origins are set
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff } from 'lucide-react'
+import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { createTicket, runWorkflow } from '../../services/dataService'
@@ -388,6 +388,8 @@ export default function NewTicket() {
   const [loadPct, setLoadPct] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [submitStage, setSubmitStage] = useState<string | null>(null)
+  const [slowSubmit, setSlowSubmit] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showDemoModal, setShowDemoModal] = useState(false)
 
@@ -432,6 +434,8 @@ export default function NewTicket() {
     setError(null)
     if (!hasRequiredEvidence) { setError('Complete all required fields before submitting.'); return }
     setSubmitting(true)
+    setSlowSubmit(false)
+    const slowTimer = setTimeout(() => setSlowSubmit(true), 8000)
 
     const ticket_id = uuidv4()
     const workflow_id = uuidv4()
@@ -446,7 +450,9 @@ export default function NewTicket() {
     }
 
     try {
+      setSubmitStage('Connecting to server…')
       await createTicket({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: false })
+      setSubmitStage('Running AI pipeline… (Knowledge → Evidence → Triage → Escalation)')
       const result = await runWorkflow({ workflow_id, ticket_id, issue_text: issueText, evidence, location_context: location || undefined })
       if (result.status === 'PENDING_APPROVAL') {
         navigate(`/field/ticket/${ticket_id}/wait`, { state: { result, ticket_id } })
@@ -459,12 +465,16 @@ export default function NewTicket() {
         navigate(`/field/ticket/${ticket_id}/wait`, { state: { result: { evidence: null, triage: null, escalation: { escalation_required: true, reason_codes: ['LLM_UNAVAILABLE'], required_role: 'supervisor', approval_required_for_actions: [] }, status: 'PENDING_APPROVAL', next_action: 'AI service unavailable — awaiting supervisor manual review.' }, ticket_id } })
         return
       }
-      setError('Failed to submit ticket. Storing offline.')
+      // Save offline if backend is unreachable
       await db.tickets.add({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, status: 'DRAFT', assigned_tech: user?.name, offline_created: true, created_at: new Date().toISOString(), synced: false })
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
-      setTimeout(() => navigate('/field'), 1500)
+      setError('Backend is starting up or unreachable — ticket saved locally and will sync when connection is restored.')
+      setTimeout(() => navigate('/field'), 2500)
     } finally {
+      clearTimeout(slowTimer)
       setSubmitting(false)
+      setSubmitStage(null)
+      setSlowSubmit(false)
     }
   }
 
@@ -538,6 +548,14 @@ export default function NewTicket() {
             notes={notes} onNotes={setNotes}
           />
 
+          {slowSubmit && !error && (
+            <Alert className="border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
+              <AlertDescription className="flex items-center gap-2 text-sm">
+                <RefreshCw className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                Backend is waking up (free tier) — please keep this page open. Usually takes 30–60 seconds on first use.
+              </AlertDescription>
+            </Alert>
+          )}
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>
@@ -547,12 +565,17 @@ export default function NewTicket() {
           <Button
             type="submit"
             disabled={submitting || !hasRequiredEvidence}
-            className="w-full h-12 text-base font-semibold gap-2"
+            className="w-full h-auto min-h-12 text-base font-semibold gap-2 flex-col py-3"
           >
-            <Zap className={cn('h-5 w-5', submitting && 'animate-pulse')} aria-hidden="true" />
-            {submitting
-              ? 'Running AI Analysis…'
-              : isOnline ? 'Submit & Analyse with AI' : 'Save Offline'}
+            <div className="flex items-center gap-2">
+              <Zap className={cn('h-5 w-5', submitting && 'animate-pulse')} aria-hidden="true" />
+              {submitting
+                ? 'Processing…'
+                : isOnline ? 'Submit & Analyse with AI' : 'Save Offline'}
+            </div>
+            {submitStage && (
+              <span className="text-xs font-normal opacity-80">{submitStage}</span>
+            )}
           </Button>
         </form>
       </PageContainer>
