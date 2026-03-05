@@ -25,8 +25,9 @@
     }
   ],
   "env": {
-    "VITE_SUPABASE_URL": "@vite_supabase_url",
-    "VITE_SUPABASE_ANON_KEY": "@vite_supabase_anon_key",
-    "VITE_BACKEND_URL": "@vite_backend_url"
+    "VITE_SUPABASE_URL": "https://iferxttshbljsxrkedpk.supabase.co",
+    "VITE_SUPABASE_ANON_KEY": "sb_publishable_nqmSRwTg9X03FU8F8gBhfQ_zvUjmbY4",
+    "VITE_BACKEND_URL": "https://xtern-cummins-challenge.onrender.com",
+    "VITE_API_URL": "https://xtern-cummins-challenge.onrender.com"
   }
 }

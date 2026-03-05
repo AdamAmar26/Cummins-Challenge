@@ -18,10 +18,13 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const _url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const _key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 const SUPABASE_CONFIGURED = Boolean(
-  import.meta.env.VITE_SUPABASE_URL &&
-  import.meta.env.VITE_SUPABASE_ANON_KEY &&
-  !import.meta.env.VITE_SUPABASE_URL.includes('placeholder')
+  _url && _key &&
+  !_url.includes('placeholder') &&
+  !_url.startsWith('@') &&
+  _url.startsWith('https://')
 )
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -121,8 +124,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     if (!SUPABASE_CONFIGURED) return { error: 'Supabase not configured — use demo login' }
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    return { error: error?.message ?? null }
+    try {
+      const authPromise = supabase.auth.signInWithPassword({ email, password })
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('Connection timed out. Check your internet connection and try again.')), 15000)
+      )
+      const { error } = await Promise.race([authPromise, timeoutPromise])
+      return { error: error?.message ?? null }
+    } catch (e: unknown) {
+      return { error: e instanceof Error ? e.message : 'Sign in failed. Please try again.' }
+    }
   }
 
   const signInWithMagicLink = async (email: string) => {
