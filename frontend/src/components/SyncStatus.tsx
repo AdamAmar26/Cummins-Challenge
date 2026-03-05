@@ -1,29 +1,42 @@
 import { CheckCircle, Clock, Wifi, WifiOff } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { useSync } from '../hooks/useSync'
 
 export function SyncStatus() {
   const { isOnline, pendingCount, syncing } = useSync()
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-2.5 py-1 text-white/90 backdrop-blur">
+    <Badge
+      variant="outline"
+      className={cn(
+        'gap-1.5 text-xs font-medium',
+        isOnline
+          ? pendingCount > 0
+            ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
+            : 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+          : 'border-destructive/40 bg-destructive/10 text-destructive'
+      )}
+      aria-live="polite"
+    >
       {isOnline ? (
-        <Wifi size={14} className="text-emerald-200" />
+        <Wifi className="h-3 w-3" aria-hidden="true" />
       ) : (
-        <WifiOff size={14} className="text-rose-200" />
+        <WifiOff className="h-3 w-3" aria-hidden="true" />
       )}
       {syncing ? (
-        <span className="text-xs text-amber-100">Syncing…</span>
+        <span>Syncing…</span>
       ) : pendingCount > 0 ? (
-        <span className="flex items-center gap-1 text-xs text-amber-100">
-          <Clock size={12} />
+        <span className="flex items-center gap-1">
+          <Clock className="h-3 w-3" aria-hidden="true" />
           {pendingCount} pending
         </span>
       ) : (
-        <span className="flex items-center gap-1 text-xs text-emerald-100">
-          <CheckCircle size={12} />
+        <span className="flex items-center gap-1">
+          <CheckCircle className="h-3 w-3" aria-hidden="true" />
           {isOnline ? 'Synced' : 'Offline'}
         </span>
       )}
-    </div>
+    </Badge>
   )
 }

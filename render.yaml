@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: xtern-cummins-api
+    runtime: docker
+    dockerfilePath: ./xtern-agents/Dockerfile
+    dockerContext: ./xtern-agents
+    region: oregon
+    plan: free
+
+    envVars:
+      # ── Supabase PostgreSQL ───────────────────────────────────────────────────
+      - key: DATABASE_URL
+        sync: false   # set manually in Render dashboard
+
+      # ── Supabase Auth (JWT validation) ────────────────────────────────────────
+      - key: SUPABASE_URL
+        sync: false   # e.g. https://xxx.supabase.co
+      - key: SUPABASE_JWT_SECRET
+        sync: false   # Legacy JWT Secret from Supabase > JWT Keys
+
+      # ── Auth enforcement ──────────────────────────────────────────────────────
+      - key: REQUIRE_AUTH
+        value: "true"
+
+      # ── CORS — set to your Vercel domain ─────────────────────────────────────
+      - key: ALLOWED_ORIGINS
+        sync: false   # e.g. https://xtern-cummins.vercel.app
+
+      # ── Ollama / LLM ──────────────────────────────────────────────────────────
+      - key: OLLAMA_BASE_URL
+        value: "http://localhost:11434"
+      - key: OLLAMA_MODEL
+        value: "llama3.2"
+      - key: DEMO_FALLBACK_MODE
+        value: "true"   # safe default on free Render (no GPU); override if you add Ollama
+
+    healthCheckPath: /health

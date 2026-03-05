@@ -77,6 +77,7 @@ from app.services.priority_service import compute_pending_intel
 from app.services.story_service import build_ticket_story
 from app.services.sync_service import reconcile_mutations
 from app.services.ws_manager import ws_manager
+from app.services.auth import get_current_user, require_supervisor
 
 
 AGENT_TO_OUTPUT_KEY = {
@@ -104,10 +105,19 @@ async def lifespan(application: FastAPI):
 
 app = FastAPI(title="Xtern Service Engineering Agents", version="0.2.0", lifespan=lifespan)
 
+# CORS — in production set ALLOWED_ORIGINS to your Vercel URL(s), comma-separated.
+# e.g. ALLOWED_ORIGINS=https://xtern-cummins.vercel.app,https://xtern-cummins-preview.vercel.app
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+_allowed_origins: list[str] = (
+    [o.strip() for o in _raw_origins.split(",") if o.strip()]
+    if _raw_origins
+    else ["*"]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
+    allow_origins=_allowed_origins,
+    allow_credentials=bool(_raw_origins),  # credentials only when specific origins are set
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -389,6 +399,7 @@ async def report_frontend_error(payload: dict = Body(...)):
 async def workflow_run_stream(
     ticket: Ticket,
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     """Server-Sent Events stream of workflow progress per agent stage."""
 
@@ -545,6 +556,7 @@ def list_tickets(
     priority: Optional[str] = Query(None),
     limit: int = Query(50, le=200),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     query = db.query(ServiceTicket).order_by(
         desc(func.coalesce(ServiceTicket.updated_at, ServiceTicket.created_at)),
@@ -558,7 +570,7 @@ def list_tickets(
 
 
 @app.post("/tickets", status_code=201)
-def create_ticket(ticket: TicketCreate, db: Session = Depends(get_db)):
+def create_ticket(ticket: TicketCreate, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     db_ticket = ServiceTicket(
         ticket_id=ticket.ticket_id or str(uuid.uuid4()),
         workflow_id=ticket.workflow_id or str(uuid.uuid4()),
@@ -601,7 +613,7 @@ def get_ticket(ticket_id: str, db: Session = Depends(get_db)):
 
 
 @app.get("/tickets/{ticket_id}/workflow/latest", response_model=WorkflowLatestView)
-def get_ticket_workflow_latest(ticket_id: str, db: Session = Depends(get_db)):
+def get_ticket_workflow_latest(ticket_id: str, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     ticket = db.query(ServiceTicket).filter(ServiceTicket.ticket_id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -638,6 +650,7 @@ def workflow_events(
     after_event_id: int | None = Query(None, ge=1),
     limit: int = Query(200, ge=1, le=1000),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     events = get_workflow_events(db, workflow_id, after_event_id=after_event_id, limit=limit)
     if not events:
@@ -649,7 +662,7 @@ def workflow_events(
 
 
 @app.get("/tickets/{ticket_id}/workflow/timeline", response_model=WorkflowTimelineResponse)
-def ticket_workflow_timeline(ticket_id: str, db: Session = Depends(get_db)):
+def ticket_workflow_timeline(ticket_id: str, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     workflow_id = latest_workflow_id_for_ticket(db, ticket_id)
     if not workflow_id:
         raise HTTPException(status_code=404, detail="Workflow timeline not found")
@@ -658,7 +671,7 @@ def ticket_workflow_timeline(ticket_id: str, db: Session = Depends(get_db)):
 
 
 @app.get("/workflows/{workflow_id}/status", response_model=WorkflowStatusResponse)
-def workflow_status(workflow_id: str, db: Session = Depends(get_db)):
+def workflow_status(workflow_id: str, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     status = get_workflow_status(db, workflow_id)
     if status is None:
         raise HTTPException(status_code=404, detail="Workflow not found")
@@ -666,7 +679,7 @@ def workflow_status(workflow_id: str, db: Session = Depends(get_db)):
 
 
 @app.get("/tickets/{ticket_id}/story", response_model=TicketStoryResponse)
-def ticket_story(ticket_id: str, db: Session = Depends(get_db)):
+def ticket_story(ticket_id: str, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     ticket = db.query(ServiceTicket).filter(ServiceTicket.ticket_id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -693,7 +706,7 @@ def ticket_story(ticket_id: str, db: Session = Depends(get_db)):
 
 
 @app.patch("/tickets/{ticket_id}")
-def update_ticket(ticket_id: str, update: TicketUpdate, db: Session = Depends(get_db)):
+def update_ticket(ticket_id: str, update: TicketUpdate, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     ticket = db.query(ServiceTicket).filter(ServiceTicket.ticket_id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -716,7 +729,7 @@ def update_ticket(ticket_id: str, update: TicketUpdate, db: Session = Depends(ge
 # ---------------------------------------------------------------------------
 
 @app.get("/approval/pending", response_model=list[PendingApprovalView])
-def get_pending_approvals(db: Session = Depends(get_db)):
+def get_pending_approvals(db: Session = Depends(get_db), _user=Depends(get_current_user)):
     return _build_pending_approval_views(db)
 
 
@@ -725,6 +738,7 @@ def get_pending_approvals_intel(
     limit: int = Query(50, ge=1, le=200),
     sort: str = Query("priority_score"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     items = _build_pending_approval_views(db)
     intel_items = [compute_pending_intel(item) for item in items]
@@ -738,6 +752,7 @@ async def approve_decision(
     log_id: int,
     approval: ApprovalRequest,
     db: Session = Depends(get_db),
+    _user=Depends(require_supervisor),
 ):
     log_entry = db.query(DecisionLog).filter(DecisionLog.id == log_id).first()
     if not log_entry:
@@ -807,6 +822,7 @@ def get_logs(
     limit: int = Query(100, le=500),
     offset: int = Query(0),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     query = db.query(DecisionLog).order_by(desc(DecisionLog.timestamp))
     if agent_name:
@@ -858,7 +874,7 @@ def export_logs_csv(db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @app.get("/kpis")
-def get_kpis(db: Session = Depends(get_db)):
+def get_kpis(db: Session = Depends(get_db), _user=Depends(get_current_user)):
     total_tickets = db.query(ServiceTicket).count()
     resolved = db.query(ServiceTicket).filter(ServiceTicket.status == "RESOLVED").count()
     pending = db.query(DecisionLog).filter(DecisionLog.status == "pending_approval").count()
@@ -891,6 +907,7 @@ def analytics_overview(
     window: str = Query("24h", pattern="^(24h|7d|30d)$"),
     bucket: str = Query("hour", pattern="^(hour|day)$"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     return build_overview(db, window=window, bucket=bucket)
 
@@ -899,6 +916,7 @@ def analytics_overview(
 def analytics_escalation_hotspots(
     window: str = Query("7d", pattern="^(24h|7d|30d)$"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     return build_escalation_hotspots(db, window=window)
 
@@ -907,6 +925,7 @@ def analytics_escalation_hotspots(
 def analytics_agent_performance(
     window: str = Query("24h", pattern="^(24h|7d|30d)$"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     return build_agent_performance(db, window=window)
 
@@ -916,6 +935,7 @@ def analytics_approval_sla(
     window: str = Query("24h", pattern="^(24h|7d|30d)$"),
     bucket: str = Query("hour", pattern="^(hour|day)$"),
     db: Session = Depends(get_db),
+    _user=Depends(get_current_user),
 ):
     return build_approval_sla(db, window=window, bucket=bucket)
 
@@ -925,7 +945,7 @@ def analytics_approval_sla(
 # ---------------------------------------------------------------------------
 
 @app.post("/sync/reconcile")
-async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
+async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     """
     Reconcile offline mutations from a field device.
 
@@ -1306,20 +1326,23 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @app.post("/agent/knowledge")
-def knowledge(fault_codes: list[str] = Body(..., description="List of fault code strings to look up")):
+def knowledge(
+    fault_codes: list[str] = Body(..., description="List of fault code strings to look up"),
+    _user=Depends(get_current_user),
+):
     """Direct endpoint for the Knowledge Agent (RAG fault code retrieval)."""
     out = run_knowledge_agent(fault_codes)
     return out
 
 
 @app.get("/knowledge/stats")
-def knowledge_stats():
+def knowledge_stats(_user=Depends(get_current_user)):
     """Returns statistics about the loaded fault code knowledge base."""
     return get_knowledge_base_stats()
 
 
 @app.post("/agent/evidence")
-def evidence(ticket: Ticket, db: Session = Depends(get_db)):
+def evidence(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     out = run_evidence_agent(ticket.issue_text, ticket.evidence, ticket.location_context or "")
     log_decision(
         db=db,
@@ -1333,7 +1356,7 @@ def evidence(ticket: Ticket, db: Session = Depends(get_db)):
 
 
 @app.post("/agent/triage")
-def triage(ticket: Ticket, db: Session = Depends(get_db)):
+def triage(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     out = run_triage_agent(ticket.issue_text, ticket.evidence, ticket.location_context or "")
     log_decision(
         db=db,
@@ -1370,7 +1393,7 @@ def escalate(ticket: Ticket, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------------------
 
 @app.post("/workflow/run", response_model=WorkflowRunOutput)
-async def run_workflow(ticket: Ticket, db: Session = Depends(get_db)):
+async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
     workflow_started = datetime.now(timezone.utc)
     source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
     await emit_and_broadcast_workflow_event(

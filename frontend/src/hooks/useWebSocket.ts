@@ -1,12 +1,17 @@
 import { useEffect, useCallback, useRef, useState } from 'react'
 import { wsClient } from '../services/wsClient'
+import { realtimeClient } from '../services/realtimeClient'
+import { SUPABASE_CONFIGURED } from '../services/supabaseApi'
 import type { WsMessage, UserRole } from '../types'
+
+// Use Supabase Realtime when configured; otherwise fall back to raw WebSocket.
+const activeClient = SUPABASE_CONFIGURED ? realtimeClient : wsClient
 
 export function useWebSocket(
   role: UserRole,
   onMessage: (msg: WsMessage) => void,
 ) {
-  const [connected, setConnected] = useState(wsClient.isConnected())
+  const [connected, setConnected] = useState(activeClient.isConnected())
   const onMessageRef = useRef(onMessage)
   onMessageRef.current = onMessage
 
@@ -15,16 +20,14 @@ export function useWebSocket(
   }, [])
 
   useEffect(() => {
-    // acquire increments the ref-count and ensures the socket is open
-    wsClient.acquire(role)
-    const unsub = wsClient.onMessage(stableHandler)
-    const unsubConn = wsClient.onConnectionChange(setConnected)
+    activeClient.acquire(role)
+    const unsub = activeClient.onMessage(stableHandler)
+    const unsubConn = activeClient.onConnectionChange(setConnected)
 
     return () => {
       unsub()
       unsubConn()
-      // release decrements the ref-count; only hard-closes when last consumer unmounts
-      wsClient.release()
+      activeClient.release()
     }
   }, [role, stableHandler])
 

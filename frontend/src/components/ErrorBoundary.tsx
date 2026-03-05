@@ -1,5 +1,8 @@
 import React from 'react'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 interface Props {
   children: React.ReactNode
@@ -48,31 +51,44 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (this.state.hasError) {
       return (
         <div className="min-h-[40vh] flex items-center justify-center p-6">
-          <div className="card max-w-md w-full text-center space-y-4 p-6">
-            <AlertTriangle size={40} className="mx-auto text-amber-500" />
-            <h2 className="text-lg font-semibold text-gray-800">
-              {this.props.fallbackTitle ?? 'Something went wrong'}
-            </h2>
-            <p className="text-sm text-gray-500">
-              An unexpected error occurred. You can try reloading this section.
-            </p>
-            <button onClick={this.handleReload} className="btn-primary mx-auto">
-              <RefreshCw size={16} /> Try Again
-            </button>
-            <button
-              onClick={() => this.setState((s) => ({ showDetails: !s.showDetails }))}
-              className="text-xs text-gray-400 hover:text-gray-600 transition underline"
-            >
-              {this.state.showDetails ? 'Hide details' : 'Show details'}
-            </button>
-            {this.state.showDetails && this.state.error && (
-              <pre className="mt-2 text-left text-[11px] bg-gray-50 border rounded-lg p-3 max-h-48 overflow-auto text-red-700 whitespace-pre-wrap break-words">
-                {this.state.error.message}
-                {'\n\n'}
-                {this.state.error.stack}
-              </pre>
-            )}
-          </div>
+          <Card className="max-w-md w-full">
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="h-6 w-6 text-amber-500" aria-hidden="true" />
+                <CardTitle className="text-lg">
+                  {this.props.fallbackTitle ?? 'Something went wrong'}
+                </CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Alert>
+                <AlertDescription className="text-sm text-muted-foreground">
+                  An unexpected error occurred. You can try reloading this section.
+                </AlertDescription>
+              </Alert>
+              <div className="flex items-center gap-3">
+                <Button onClick={this.handleReload} className="gap-2">
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Try Again
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => this.setState((s) => ({ showDetails: !s.showDetails }))}
+                  className="text-xs text-muted-foreground"
+                >
+                  {this.state.showDetails ? 'Hide details' : 'Show details'}
+                </Button>
+              </div>
+              {this.state.showDetails && this.state.error && (
+                <pre className="text-[11px] bg-muted border rounded-md p-3 max-h-48 overflow-auto text-destructive whitespace-pre-wrap break-words">
+                  {this.state.error.message}
+                  {'\n\n'}
+                  {this.state.error.stack}
+                </pre>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )
     }

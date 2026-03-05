@@ -1,46 +1,73 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, Download, Search, ChevronDown, ChevronUp } from 'lucide-react'
-import { fetchLogs } from '../../services/api'
-import { SupervisorTabBar } from '../../components/SupervisorTabBar'
+import { Download, Search, ChevronDown, RefreshCw } from 'lucide-react'
+import { fetchLogs } from '../../services/dataService'
 import { SkeletonTable } from '../../components/Skeleton'
 import type { DecisionLog } from '../../types'
+import { AppShell } from '@/components/layout/AppShell'
+import { TopBar } from '@/components/layout/TopBar'
+import { BottomNav } from '@/components/layout/BottomNav'
+import { PageContainer } from '@/components/layout/PageContainer'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Separator } from '@/components/ui/separator'
+import { useAuth } from '../../context/AuthContext'
+import { useTheme } from '../../hooks/useTheme'
+import { useOnlineStatus } from '../../hooks/useOnlineStatus'
+import { cn } from '@/lib/utils'
+import { LayoutDashboard, ListChecks, FileText, Activity } from 'lucide-react'
+
+const SUPERVISOR_NAV = [
+  { to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/supervisor/escalations', label: 'Approvals', icon: ListChecks },
+  { to: '/supervisor/audit', label: 'Audit Log', icon: FileText },
+  { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
+]
 
 const AGENT_NAMES = ['', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
 const STATUSES = ['', 'logged', 'pending_approval', 'approved', 'denied', 'info_requested']
+const LIMIT = 50
+
+const AGENT_BADGE_CLASS: Record<string, string> = {
+  KnowledgeAgent: 'border-teal-300 bg-teal-50 text-teal-700 dark:border-teal-700 dark:bg-teal-950 dark:text-teal-300',
+  EvidenceAgent: 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-300',
+  TriageAgent: 'border-violet-300 bg-violet-50 text-violet-700 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  EscalationAgent: 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300',
+}
+
+const STATUS_BADGE_CLASS: Record<string, string> = {
+  logged: 'border-border bg-muted text-muted-foreground',
+  pending_approval: 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  approved: 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  denied: 'border-destructive/40 bg-destructive/10 text-destructive',
+  info_requested: 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-300',
+}
 
 function safeJsonFormat(raw: string): string {
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2)
-  } catch {
-    return raw ?? ''
-  }
+  try { return JSON.stringify(JSON.parse(raw), null, 2) }
+  catch { return raw ?? '' }
 }
 
 export default function AuditLog() {
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const { isDark, toggle: toggleTheme } = useTheme()
+  const isOnline = useOnlineStatus()
   const [logs, setLogs] = useState<DecisionLog[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [filter, setFilter] = useState({
-    agent_name: '',
-    ticket_id: '',
-    status: '',
-  })
+  const [filter, setFilter] = useState({ agent_name: '', ticket_id: '', status: '' })
   const [offset, setOffset] = useState(0)
-  const LIMIT = 50
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await fetchLogs({
-        agent_name: filter.agent_name || undefined,
-        ticket_id: filter.ticket_id || undefined,
-        status: filter.status || undefined,
-        limit: LIMIT,
-        offset,
-      })
+      const result = await fetchLogs({ agent_name: filter.agent_name || undefined, ticket_id: filter.ticket_id || undefined, status: filter.status || undefined, limit: LIMIT, offset })
       setLogs(result.logs)
       setTotal(result.total)
     } catch {}
@@ -50,12 +77,7 @@ export default function AuditLog() {
   useEffect(() => { load() }, [load])
 
   const toggleExpanded = (id: number) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    setExpanded(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
   }
 
   const exportCSV = () => {
@@ -63,212 +85,143 @@ export default function AuditLog() {
     window.open(`${base}/logs/export`, '_blank')
   }
 
-  const agentColor: Record<string, string> = {
-    KnowledgeAgent: 'bg-teal-100 text-teal-700',
-    EvidenceAgent: 'bg-blue-100 text-blue-700',
-    TriageAgent: 'bg-purple-100 text-purple-700',
-    EscalationAgent: 'bg-amber-100 text-amber-700',
-  }
-
-  const statusColor: Record<string, string> = {
-    logged: 'bg-gray-100 text-gray-600',
-    pending_approval: 'bg-amber-100 text-amber-700 font-semibold',
-    approved: 'bg-green-100 text-green-700',
-    denied: 'bg-red-100 text-red-700',
-    info_requested: 'bg-blue-100 text-blue-700',
-  }
+  const totalPages = Math.ceil(total / LIMIT)
+  const currentPage = Math.floor(offset / LIMIT) + 1
 
   return (
-    <div className="app-shell">
-      <header className="page-header px-6">
-        <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/supervisor')} className="text-slate-200 hover:text-white">
-            <ChevronLeft size={24} />
-          </button>
+    <AppShell>
+      <TopBar
+        variant="supervisor"
+        userName={user?.name ?? 'Supervisor'}
+        onLogout={() => { logout(); navigate('/login') }}
+        onThemeToggle={toggleTheme}
+        isDarkMode={isDark}
+        isOnline={isOnline}
+      />
+
+      <PageContainer hasBottomNav className="space-y-4 animate-content-reveal">
+        <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <p className="text-xs text-slate-200">Back-Office</p>
             <h1 className="text-xl font-bold">Audit Log</h1>
+            <p className="text-sm text-muted-foreground">{total} decision records</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={load} aria-label="Refresh" className="gap-1.5">
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1.5">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
+            </Button>
           </div>
         </div>
-        <button
-          onClick={exportCSV}
-          className="flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm transition hover:bg-white/20"
-        >
-          <Download size={16} />
-          Export CSV
-        </button>
-      </header>
 
-      <div className="content-reveal max-w-5xl mx-auto px-4 py-6 pb-24 space-y-4">
         {/* Filters */}
-        <div className="bg-white rounded-xl border p-4 shadow-sm">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div>
-              <label className="label">Agent</label>
-              <select
-                className="input-field"
-                value={filter.agent_name}
-                onChange={(e) => { setFilter((f) => ({ ...f, agent_name: e.target.value })); setOffset(0) }}
-              >
-                {AGENT_NAMES.map((n) => (
-                  <option key={n} value={n}>{n || 'All Agents'}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Status</label>
-              <select
-                className="input-field"
-                value={filter.status}
-                onChange={(e) => { setFilter((f) => ({ ...f, status: e.target.value })); setOffset(0) }}
-              >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>{s || 'All Statuses'}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label">Ticket ID</label>
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-3 text-gray-400" />
-                <input
-                  className="input-field pl-8"
-                  placeholder="Filter by ticket ID…"
-                  value={filter.ticket_id}
-                  onChange={(e) => { setFilter((f) => ({ ...f, ticket_id: e.target.value })); setOffset(0) }}
-                />
-              </div>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input
+              placeholder="Filter by ticket ID…"
+              value={filter.ticket_id}
+              onChange={e => setFilter(f => ({ ...f, ticket_id: e.target.value }))}
+              className="pl-9"
+              aria-label="Filter by ticket ID"
+            />
           </div>
+          <Select value={filter.agent_name} onValueChange={v => setFilter(f => ({ ...f, agent_name: v }))}>
+            <SelectTrigger aria-label="Filter by agent"><SelectValue placeholder="All agents" /></SelectTrigger>
+            <SelectContent>
+              {AGENT_NAMES.map(a => <SelectItem key={a || '_all'} value={a}>{a || 'All agents'}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={filter.status} onValueChange={v => setFilter(f => ({ ...f, status: v }))}>
+            <SelectTrigger aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
+            <SelectContent>
+              {STATUSES.map(s => <SelectItem key={s || '_all'} value={s}>{s ? s.replace(/_/g, ' ') : 'All statuses'}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
 
-        {/* Total count */}
-        <div className="text-sm text-gray-500 px-1">
-          {loading ? 'Loading audit log…' : `Showing ${logs.length} of ${total} decision log entries`}
-        </div>
+        {loading && <SkeletonTable rows={5} />}
 
-        {/* Log table */}
-        {loading && <SkeletonTable rows={8} />}
-        <div className="bg-white rounded-xl border shadow-sm overflow-hidden" style={{ display: loading ? 'none' : undefined }}>
-          {logs.length === 0 && !loading && (
-            <div className="p-10 text-center text-gray-400 text-sm">No log entries found</div>
-          )}
+        {!loading && logs.length === 0 && (
+          <Card>
+            <CardContent className="py-10 text-center">
+              <p className="text-muted-foreground text-sm">No logs match the current filter.</p>
+            </CardContent>
+          </Card>
+        )}
 
-          <div className="divide-y">
-            {logs.map((log) => {
-              const isExp = expanded.has(log.id)
-              return (
-                <div key={log.id}>
-                  <button
-                    onClick={() => toggleExpanded(log.id)}
-                    className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition text-left"
-                  >
-                    <span className="text-xs font-mono text-gray-400 w-8 flex-shrink-0">
-                      #{log.id}
-                    </span>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${agentColor[log.agent_name] ?? 'bg-gray-100 text-gray-600'}`}
+        <div className="space-y-2">
+          {logs.map(log => {
+            const isExpanded = expanded.has(log.id)
+            return (
+              <Collapsible key={log.id} open={isExpanded} onOpenChange={() => toggleExpanded(log.id)}>
+                <Card>
+                  <CollapsibleTrigger asChild>
+                    <button
+                      className={cn('w-full text-left rounded-t-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset')}
+                      aria-expanded={isExpanded}
                     >
-                      {log.agent_name}
-                    </span>
-                    <span className="text-xs font-mono text-gray-500 flex-shrink-0 hidden md:block">
-                      {log.ticket_id?.slice(0, 13)}…
-                    </span>
-                    {log.confidence != null && (
-                      <span className="text-xs text-gray-500 flex-shrink-0">
-                        {Math.round(log.confidence * 100)}%
-                      </span>
-                    )}
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${statusColor[log.status] ?? 'bg-gray-100 text-gray-600'}`}
-                    >
-                      {log.status}
-                    </span>
-                    <span className="text-xs text-gray-400 ml-auto flex-shrink-0 hidden md:block">
-                      {new Date(log.timestamp).toLocaleString()}
-                    </span>
-                    <span className="text-gray-400 flex-shrink-0">
-                      {isExp ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    </span>
-                  </button>
-
-                  {isExp && (
-                    <div className="px-4 pb-4 pt-2 bg-gray-50 border-t space-y-3">
-                      <div className="grid grid-cols-2 gap-3 text-xs">
-                        <div>
-                          <span className="text-gray-400">Workflow ID:</span>{' '}
-                          <span className="font-mono">{log.workflow_id}</span>
+                      <CardContent className="pt-3 pb-3">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </span>
+                          <Badge variant="outline" className={cn('text-[10px]', AGENT_BADGE_CLASS[log.agent_name] ?? 'border-border')}>
+                            {log.agent_name}
+                          </Badge>
+                          <span className="text-xs font-mono text-muted-foreground truncate flex-1 min-w-0">{log.ticket_id}</span>
+                          <Badge variant="outline" className={cn('text-[10px]', STATUS_BADGE_CLASS[log.status] ?? 'border-border')}>
+                            {log.status.replace(/_/g, ' ')}
+                          </Badge>
+                          {log.confidence != null && (
+                            <span className="text-xs font-medium tabular-nums">{Math.round((log.confidence ?? 0) * 100)}%</span>
+                          )}
+                          <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform ml-auto shrink-0', isExpanded && 'rotate-180')} aria-hidden="true" />
                         </div>
-                        <div>
-                          <span className="text-gray-400">Ticket ID:</span>{' '}
-                          <span className="font-mono">{log.ticket_id}</span>
-                        </div>
-                        <div>
-                          <span className="text-gray-400">Agent version:</span>{' '}
-                          {log.agent_version ?? 'v1'}
-                        </div>
-                        <div>
-                          <span className="text-gray-400">Escalation:</span>{' '}
-                          {log.escalation_required ? '✅ Yes' : '❌ No'}
-                        </div>
-                        {log.human_approver && (
-                          <div>
-                            <span className="text-gray-400">Approver:</span> {log.human_approver}
-                          </div>
-                        )}
-                        {log.notes && (
-                          <div className="col-span-2">
-                            <span className="text-gray-400">Notes:</span> {log.notes}
-                          </div>
-                        )}
-                      </div>
-
+                      </CardContent>
+                    </button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <CardContent className="pt-0 space-y-3">
+                      <Separator />
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
-                          <p className="text-xs text-gray-400 mb-1">Input</p>
-                          <pre className="text-xs bg-white rounded p-2 border overflow-auto max-h-40 text-gray-700">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Input</p>
+                          <pre className="text-[11px] bg-muted rounded-md p-3 overflow-auto max-h-40 whitespace-pre-wrap break-words">
                             {safeJsonFormat(log.input_json)}
                           </pre>
                         </div>
                         <div>
-                          <p className="text-xs text-gray-400 mb-1">Output</p>
-                          <pre className="text-xs bg-white rounded p-2 border overflow-auto max-h-40 text-gray-700">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1.5">Output</p>
+                          <pre className="text-[11px] bg-muted rounded-md p-3 overflow-auto max-h-40 whitespace-pre-wrap break-words">
                             {safeJsonFormat(log.output_json)}
                           </pre>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
+                    </CardContent>
+                  </CollapsibleContent>
+                </Card>
+              </Collapsible>
+            )
+          })}
         </div>
 
         {/* Pagination */}
-        {total > LIMIT && (
-          <div className="flex items-center justify-between">
-            <button
-              disabled={offset === 0}
-              onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
-              className="btn-secondary text-sm"
-            >
-              ← Previous
-            </button>
-            <span className="text-xs text-gray-500">
-              Page {Math.floor(offset / LIMIT) + 1} of {Math.ceil(total / LIMIT)}
-            </span>
-            <button
-              disabled={offset + LIMIT >= total}
-              onClick={() => setOffset((o) => o + LIMIT)}
-              className="btn-secondary text-sm"
-            >
-              Next →
-            </button>
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <span>Page {currentPage} of {totalPages} ({total} records)</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setOffset(Math.max(0, offset - LIMIT))} disabled={offset === 0}>Previous</Button>
+              <Button variant="outline" size="sm" onClick={() => setOffset(offset + LIMIT)} disabled={offset + LIMIT >= total}>Next</Button>
+            </div>
           </div>
         )}
-      </div>
-      <SupervisorTabBar />
-    </div>
+      </PageContainer>
+
+      <BottomNav items={SUPERVISOR_NAV} />
+    </AppShell>
   )
 }
+

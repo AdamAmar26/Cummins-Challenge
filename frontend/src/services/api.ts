@@ -15,15 +15,29 @@ import type {
   AgentPerformanceResponse,
   ApprovalSlaResponse,
 } from '../types'
+import { supabase } from '../lib/supabase'
 
 // Empty string → uses Vite dev-server proxy (vite.config.ts).
-// Set VITE_API_URL in production to point at the real backend host.
-const BASE_URL = import.meta.env.VITE_API_URL ?? ''
+// Set VITE_BACKEND_URL in production to point at the Render backend.
+const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? import.meta.env.VITE_API_URL ?? ''
 
 export const api = axios.create({
   baseURL: BASE_URL,
   timeout: 120_000,
   headers: { 'Content-Type': 'application/json' },
+})
+
+// Attach the Supabase JWT on every request so FastAPI can validate identity.
+api.interceptors.request.use(async (config) => {
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.access_token) {
+      config.headers['Authorization'] = `Bearer ${session.access_token}`
+    }
+  } catch {
+    // Supabase not configured — proceed without auth header
+  }
+  return config
 })
 
 // ---- Tickets ----

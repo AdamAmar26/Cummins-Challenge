@@ -2,27 +2,35 @@ import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Plus,
-  LogOut,
   RefreshCw,
   AlertTriangle,
   Clock,
   CheckCircle,
+  BarChart3,
   TrendingUp,
   Gauge,
-  BarChart3,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
-import { SyncStatus } from '../../components/SyncStatus'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonDashboard } from '../../components/Skeleton'
-import { ThemeToggle } from '../../components/ThemeToggle'
-import { fetchTickets } from '../../services/api'
+import { fetchTickets } from '../../services/dataService'
 import { db } from '../../services/offlineDb'
 import type { ServiceTicket, TicketStatus } from '../../types'
+import { AppShell } from '@/components/layout/AppShell'
+import { TopBar } from '@/components/layout/TopBar'
+import { PageContainer } from '@/components/layout/PageContainer'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { Separator } from '@/components/ui/separator'
+import { useTheme } from '../../hooks/useTheme'
+import { cn } from '@/lib/utils'
 
 const STATUS_LABEL: Record<TicketStatus, string> = {
-  DRAFT: 'Filed',
+  DRAFT: 'Draft',
   COLLECTING_EVIDENCE: 'Collecting Evidence',
   TRIAGING: 'AI Triaging',
   PENDING_APPROVAL: 'Pending Approval',
@@ -34,59 +42,31 @@ const STATUS_LABEL: Record<TicketStatus, string> = {
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
 }
-
 function toDayKey(input: Date): string {
-  const day = startOfDay(input)
-  return day.toISOString().slice(0, 10)
+  return startOfDay(input).toISOString().slice(0, 10)
 }
-
 function parseEvidence(ticket: ServiceTicket): Record<string, unknown> {
-  try {
-    return JSON.parse(ticket.evidence_json || '{}') as Record<string, unknown>
-  } catch {
-    return {}
-  }
+  try { return JSON.parse(ticket.evidence_json || '{}') as Record<string, unknown> }
+  catch { return {} }
 }
+function clamp(v: number, min: number, max: number) { return Math.max(min, Math.min(max, v)) }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value))
-}
-
-function Sparkline({ values, color }: { values: number[]; color: string }) {
-  if (values.length === 0) {
-    return <div className="h-10 rounded bg-slate-100/70" />
-  }
-
-  const w = 240
-  const h = 48
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+function Sparkline({ values, colorClass }: { values: number[]; colorClass: string }) {
+  if (values.length === 0) return <div className="h-10 rounded bg-muted" />
+  const w = 240, h = 48
+  const min = Math.min(...values), max = Math.max(...values)
   const range = max - min || 1
-
-  const points = values
-    .map((v, i) => {
-      const x = (i / Math.max(1, values.length - 1)) * w
-      const y = h - ((v - min) / range) * h
-      return `${x},${y}`
-    })
-    .join(' ')
-
+  const points = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * w},${h - ((v - min) / range) * h}`).join(' ')
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-12 w-full" preserveAspectRatio="none">
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="3"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        points={points}
-      />
+    <svg viewBox={`0 0 ${w} ${h}`} className={cn('h-10 w-full', colorClass)} preserveAspectRatio="none" aria-hidden="true">
+      <polyline fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={points} />
     </svg>
   )
 }
 
 export default function FieldDashboard() {
   const { user, logout } = useAuth()
+  const { isDark, toggle: toggleTheme } = useTheme()
   const navigate = useNavigate()
   const isOnline = useOnlineStatus()
   const [tickets, setTickets] = useState<ServiceTicket[]>([])
@@ -95,421 +75,351 @@ export default function FieldDashboard() {
   const [offlineOnly, setOfflineOnly] = useState(false)
 
   const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-
+    setLoading(true); setError(null)
     if (!isOnline) {
       try {
         const localTickets = await db.tickets.toArray()
-        const mapped: ServiceTicket[] = localTickets.map((lt) => ({
-          ticket_id: lt.ticket_id,
-          workflow_id: lt.workflow_id ?? '',
+        setTickets(localTickets.map(lt => ({
+          ticket_id: lt.ticket_id, workflow_id: lt.workflow_id ?? '',
           status: (lt.status ?? 'DRAFT') as ServiceTicket['status'],
           priority: (lt.priority ?? 'medium') as ServiceTicket['priority'],
-          issue_text: lt.issue_text,
-          location_context: lt.location_context ?? undefined,
-          assigned_tech: lt.assigned_tech ?? undefined,
-          assigned_supervisor: undefined,
-          evidence_json: JSON.stringify(lt.evidence ?? {}),
-          offline_created: true,
-          created_at: lt.created_at ?? new Date().toISOString(),
-          updated_at: undefined,
-          synced_at: undefined,
-        }))
-        setTickets(mapped)
+          issue_text: lt.issue_text, location_context: lt.location_context ?? undefined,
+          assigned_tech: lt.assigned_tech ?? undefined, assigned_supervisor: undefined,
+          evidence_json: JSON.stringify(lt.evidence ?? {}), offline_created: true,
+          created_at: lt.created_at ?? new Date().toISOString(), updated_at: undefined, synced_at: undefined,
+        })))
         setOfflineOnly(true)
-      } catch {
-        setError('Could not load offline tickets')
-      } finally {
-        setLoading(false)
-      }
+      } catch { setError('Could not load offline tickets') }
+      finally { setLoading(false) }
       return
     }
-
     setOfflineOnly(false)
     try {
       const serverTickets = await fetchTickets({ limit: 100 })
-      const serverIds = new Set(serverTickets.map((t) => t.ticket_id))
-
-      const localTickets = await db.tickets.toArray()
-      const unsyncedLocal: ServiceTicket[] = localTickets
-        .filter((lt) => !serverIds.has(lt.ticket_id))
-        .map((lt) => ({
-          ticket_id: lt.ticket_id,
-          workflow_id: lt.workflow_id ?? '',
-          status: (lt.status ?? 'DRAFT') as ServiceTicket['status'],
-          priority: (lt.priority ?? 'medium') as ServiceTicket['priority'],
-          issue_text: lt.issue_text,
-          location_context: lt.location_context ?? undefined,
-          assigned_tech: lt.assigned_tech ?? undefined,
-          assigned_supervisor: undefined,
-          evidence_json: JSON.stringify(lt.evidence ?? {}),
-          offline_created: true,
-          created_at: lt.created_at ?? new Date().toISOString(),
-          updated_at: undefined,
-          synced_at: undefined,
-        }))
-
-      setTickets([...unsyncedLocal, ...serverTickets])
+      const serverIds = new Set(serverTickets.map(t => t.ticket_id))
+      const local = await db.tickets.toArray()
+      const unsynced: ServiceTicket[] = local.filter(lt => !serverIds.has(lt.ticket_id)).map(lt => ({
+        ticket_id: lt.ticket_id, workflow_id: lt.workflow_id ?? '',
+        status: (lt.status ?? 'DRAFT') as ServiceTicket['status'],
+        priority: (lt.priority ?? 'medium') as ServiceTicket['priority'],
+        issue_text: lt.issue_text, location_context: lt.location_context ?? undefined,
+        assigned_tech: lt.assigned_tech ?? undefined, assigned_supervisor: undefined,
+        evidence_json: JSON.stringify(lt.evidence ?? {}), offline_created: true,
+        created_at: lt.created_at ?? new Date().toISOString(), updated_at: undefined, synced_at: undefined,
+      }))
+      setTickets([...unsynced, ...serverTickets])
     } catch {
       try {
-        const localTickets = await db.tickets.toArray()
-        const mapped: ServiceTicket[] = localTickets.map((lt) => ({
-          ticket_id: lt.ticket_id,
-          workflow_id: lt.workflow_id ?? '',
+        const local = await db.tickets.toArray()
+        setTickets(local.map(lt => ({
+          ticket_id: lt.ticket_id, workflow_id: lt.workflow_id ?? '',
           status: (lt.status ?? 'DRAFT') as ServiceTicket['status'],
           priority: (lt.priority ?? 'medium') as ServiceTicket['priority'],
-          issue_text: lt.issue_text,
-          location_context: lt.location_context ?? undefined,
-          assigned_tech: lt.assigned_tech ?? undefined,
-          assigned_supervisor: undefined,
-          evidence_json: JSON.stringify(lt.evidence ?? {}),
-          offline_created: true,
-          created_at: lt.created_at ?? new Date().toISOString(),
-          updated_at: undefined,
-          synced_at: undefined,
-        }))
-        setTickets(mapped)
+          issue_text: lt.issue_text, location_context: lt.location_context ?? undefined,
+          assigned_tech: lt.assigned_tech ?? undefined, assigned_supervisor: undefined,
+          evidence_json: JSON.stringify(lt.evidence ?? {}), offline_created: true,
+          created_at: lt.created_at ?? new Date().toISOString(), updated_at: undefined, synced_at: undefined,
+        })))
         setError('Server unavailable — showing locally saved tickets')
         setOfflineOnly(true)
-      } catch {
-        setError('Could not load tickets — check server connection')
-      }
-    } finally {
-      setLoading(false)
-    }
+      } catch { setError('Could not load tickets') }
+    } finally { setLoading(false) }
   }, [isOnline])
 
   useEffect(() => { load() }, [load])
 
-  const activeTickets = tickets.filter((t) => t.status !== 'RESOLVED')
-  const pending = tickets.filter((t) => t.status === 'PENDING_APPROVAL')
-  const resolvedTickets = tickets.filter((t) => t.status === 'RESOLVED')
-  const inProgress = tickets.filter((t) => t.status === 'IN_PROGRESS')
-  const highPriorityActive = activeTickets.filter((t) => t.priority === 'high').length
+  const activeTickets = tickets.filter(t => t.status !== 'RESOLVED')
+  const pending = tickets.filter(t => t.status === 'PENDING_APPROVAL')
+  const resolved = tickets.filter(t => t.status === 'RESOLVED')
+  const inProgress = tickets.filter(t => t.status === 'IN_PROGRESS')
+  const highPriority = activeTickets.filter(t => t.priority === 'high').length
 
   const now = new Date()
   const todayKey = toDayKey(now)
-  const createdToday = tickets.filter((t) => toDayKey(new Date(t.created_at)) === todayKey).length
-  const resolvedToday = resolvedTickets.filter((t) => {
-    const ts = t.updated_at ?? t.created_at
-    return toDayKey(new Date(ts)) === todayKey
-  }).length
+  const createdToday = tickets.filter(t => toDayKey(new Date(t.created_at)) === todayKey).length
+  const resolvedToday = resolved.filter(t => toDayKey(new Date(t.updated_at ?? t.created_at)) === todayKey).length
 
-  const avgActiveAgeHours = activeTickets.length > 0
-    ? Math.round(
-      activeTickets.reduce((sum, ticket) => {
-        const created = new Date(ticket.created_at).getTime()
-        const ageHrs = (Date.now() - created) / (1000 * 60 * 60)
-        return sum + ageHrs
-      }, 0) / activeTickets.length,
-    )
+  const avgAgeHours = activeTickets.length > 0
+    ? Math.round(activeTickets.reduce((sum, t) => sum + (Date.now() - new Date(t.created_at).getTime()) / 3600000, 0) / activeTickets.length)
     : 0
 
-  const evidenceCompletenessPct = (() => {
-    if (tickets.length === 0) return 0
-    const totalFields = tickets.reduce((sum, ticket) => sum + Object.keys(parseEvidence(ticket)).length, 0)
-    const avgFields = totalFields / tickets.length
-    return Math.round(clamp((avgFields / 12) * 100, 0, 100))
-  })()
+  const evidencePct = tickets.length > 0
+    ? Math.round(clamp((tickets.reduce((sum, t) => sum + Object.keys(parseEvidence(t)).length, 0) / tickets.length / 12) * 100, 0, 100))
+    : 0
 
-  const statusCounts = (Object.keys(STATUS_LABEL) as TicketStatus[]).map((status) => ({
-    status,
-    count: tickets.filter((t) => t.status === status).length,
+  const statusCounts = (Object.keys(STATUS_LABEL) as TicketStatus[]).map(status => ({
+    status, count: tickets.filter(t => t.status === status).length,
   }))
 
-  const priorityCounts = {
-    high: tickets.filter((t) => t.priority === 'high').length,
-    medium: tickets.filter((t) => t.priority === 'medium').length,
-    low: tickets.filter((t) => t.priority === 'low').length,
-  }
-
-  const trendDays = Array.from({ length: 7 }, (_, i) => {
-    const day = new Date(now)
-    day.setDate(now.getDate() - (6 - i))
-    return day
-  })
-
+  const trendDays = Array.from({ length: 7 }, (_, i) => { const d = new Date(now); d.setDate(now.getDate() - (6 - i)); return d })
   const createdByDay: Record<string, number> = {}
   const resolvedByDay: Record<string, number> = {}
-
-  for (const ticket of tickets) {
-    const key = toDayKey(new Date(ticket.created_at))
-    createdByDay[key] = (createdByDay[key] ?? 0) + 1
-    if (ticket.status === 'RESOLVED') {
-      const resolvedKey = toDayKey(new Date(ticket.updated_at ?? ticket.created_at))
-      resolvedByDay[resolvedKey] = (resolvedByDay[resolvedKey] ?? 0) + 1
+  for (const t of tickets) {
+    const k = toDayKey(new Date(t.created_at))
+    createdByDay[k] = (createdByDay[k] ?? 0) + 1
+    if (t.status === 'RESOLVED') {
+      const rk = toDayKey(new Date(t.updated_at ?? t.created_at))
+      resolvedByDay[rk] = (resolvedByDay[rk] ?? 0) + 1
     }
   }
-
-  const createdTrend = trendDays.map((d) => createdByDay[toDayKey(d)] ?? 0)
-  const resolvedTrend = trendDays.map((d) => resolvedByDay[toDayKey(d)] ?? 0)
-  const trendLabels = trendDays.map((d) => d.toLocaleDateString(undefined, { weekday: 'short' }))
+  const createdTrend = trendDays.map(d => createdByDay[toDayKey(d)] ?? 0)
+  const resolvedTrend = trendDays.map(d => resolvedByDay[toDayKey(d)] ?? 0)
+  const trendLabels = trendDays.map(d => d.toLocaleDateString(undefined, { weekday: 'short' }))
 
   return (
-    <div className="app-shell">
-      <header className="page-header">
-        <div>
-          <p className="text-xs text-slate-200">Field Operations</p>
-          <h1 className="text-lg font-bold">{user?.name}</h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <SyncStatus />
-          <ThemeToggle />
-          <button
-            onClick={() => { logout(); navigate('/login') }}
-            aria-label="Log out"
-            className="text-slate-200 hover:text-white transition"
-          >
-            <LogOut size={18} aria-hidden="true" />
-          </button>
-        </div>
-      </header>
+    <AppShell>
+      <TopBar
+        variant="field"
+        userName={user?.name ?? 'User'}
+        onLogout={() => { logout(); navigate('/login') }}
+        onThemeToggle={toggleTheme}
+        isDarkMode={isDark}
+        isOnline={isOnline}
+        pendingSync={0}
+      />
 
-      <main className="content-reveal max-w-6xl mx-auto px-4 py-6 space-y-5">
+      <PageContainer className="space-y-5 animate-content-reveal">
         {offlineOnly && (
-          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
-            Offline mode — showing locally saved tickets. Changes will sync when connectivity is restored.
-          </div>
+          <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+            <AlertDescription className="text-sm">
+              Offline mode — showing locally saved tickets. Changes will sync when connectivity is restored.
+            </AlertDescription>
+          </Alert>
         )}
 
-        <section className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-950 to-slate-900 text-slate-100 p-5 shadow-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.12em] text-slate-400">Operations Pulse</p>
-              <h2 className="text-lg font-semibold">Live Service Performance</h2>
-            </div>
-            <button
-              onClick={load}
-              aria-label="Refresh dashboard"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-            >
-              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-3">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">Active</p>
-              <p className="text-2xl font-bold text-cyan-300 mt-1">{activeTickets.length}</p>
-            </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-3">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">In Progress</p>
-              <p className="text-2xl font-bold text-emerald-300 mt-1">{inProgress.length}</p>
-            </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-3">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">High Priority</p>
-              <p className="text-2xl font-bold text-rose-300 mt-1">{highPriorityActive}</p>
-            </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-3">
-              <p className="text-[11px] text-slate-400 uppercase tracking-wide">Evidence Quality</p>
-              <p className="text-2xl font-bold text-amber-300 mt-1">{evidenceCompletenessPct}%</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-slate-300 font-semibold flex items-center gap-1">
-                  <TrendingUp size={14} /> Tickets Created (7d)
-                </p>
-                <span className="text-[11px] text-slate-400">{createdToday} today</span>
+        {/* Intelligence Panel */}
+        <Card className="bg-foreground text-background border-0 shadow-xl">
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-background/60">Operations Pulse</p>
+                <CardTitle className="text-lg text-background">Live Service Performance</CardTitle>
               </div>
-              <Sparkline values={createdTrend} color="#38bdf8" />
-              <div className="mt-1 flex justify-between text-[10px] text-slate-500">
-                {trendLabels.map((label) => <span key={label}>{label}</span>)}
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={load}
+                aria-label="Refresh dashboard"
+                className="border-background/20 text-background hover:bg-background/10 hover:text-background gap-1.5"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+                Refresh
+              </Button>
             </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-xs text-slate-300 font-semibold flex items-center gap-1">
-                  <CheckCircle size={14} /> Tickets Resolved (7d)
-                </p>
-                <span className="text-[11px] text-slate-400">{resolvedToday} today</span>
-              </div>
-              <Sparkline values={resolvedTrend} color="#4ade80" />
-              <div className="mt-1 flex justify-between text-[10px] text-slate-500">
-                {trendLabels.map((label) => <span key={label}>{label}</span>)}
-              </div>
-            </div>
-            <div className="rounded-xl border border-slate-800/80 bg-slate-900/60 p-3 space-y-2">
-              <p className="text-xs text-slate-300 font-semibold flex items-center gap-1">
-                <Gauge size={14} /> Operational Tempo
-              </p>
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[11px] text-slate-400">Average active ticket age</p>
-                  <p className="text-xl font-bold text-violet-300">{avgActiveAgeHours}h</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                { label: 'Active', value: activeTickets.length, colorClass: 'text-sky-300' },
+                { label: 'In Progress', value: inProgress.length, colorClass: 'text-emerald-300' },
+                { label: 'High Priority', value: highPriority, colorClass: 'text-rose-300' },
+                { label: 'Evidence Quality', value: `${evidencePct}%`, colorClass: 'text-amber-300' },
+              ].map(({ label, value, colorClass }) => (
+                <div key={label} className="rounded-md border border-background/10 bg-background/5 p-3">
+                  <p className="text-[11px] text-background/50 uppercase tracking-wide">{label}</p>
+                  <p className={cn('text-2xl font-bold tabular-nums mt-1', colorClass)}>{value}</p>
                 </div>
-                <div className="text-right">
-                  <p className="text-[11px] text-slate-400">Pending approvals</p>
-                  <p className="text-xl font-bold text-amber-300">{pending.length}</p>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div className="rounded-md border border-background/10 bg-background/5 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+                    <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" /> Created (7d)
+                  </p>
+                  <span className="text-[11px] text-background/50">{createdToday} today</span>
+                </div>
+                <Sparkline values={createdTrend} colorClass="text-sky-300" />
+                <div className="mt-1 flex justify-between text-[10px] text-background/40">
+                  {trendLabels.map(l => <span key={l}>{l}</span>)}
                 </div>
               </div>
-              <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-300"
-                  style={{ width: `${evidenceCompletenessPct}%` }}
-                />
+              <div className="rounded-md border border-background/10 bg-background/5 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+                    <CheckCircle className="h-3.5 w-3.5" aria-hidden="true" /> Resolved (7d)
+                  </p>
+                  <span className="text-[11px] text-background/50">{resolvedToday} today</span>
+                </div>
+                <Sparkline values={resolvedTrend} colorClass="text-emerald-300" />
+                <div className="mt-1 flex justify-between text-[10px] text-background/40">
+                  {trendLabels.map(l => <span key={l}>{l}</span>)}
+                </div>
+              </div>
+              <div className="rounded-md border border-background/10 bg-background/5 p-3 space-y-2">
+                <p className="text-xs text-background/70 font-medium flex items-center gap-1">
+                  <Gauge className="h-3.5 w-3.5" aria-hidden="true" /> Operational Tempo
+                </p>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-[11px] text-background/50">Avg ticket age</p>
+                    <p className="text-xl font-bold text-violet-300 tabular-nums">{avgAgeHours}h</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[11px] text-background/50">Pending approvals</p>
+                    <p className="text-xl font-bold text-amber-300 tabular-nums">{pending.length}</p>
+                  </div>
+                </div>
+                <Progress value={evidencePct} className="h-1.5 bg-background/10 [&>div]:bg-gradient-to-r [&>div]:from-sky-400 [&>div]:to-violet-400" />
               </div>
             </div>
-          </div>
-        </section>
+          </CardContent>
+        </Card>
 
+        {/* KPI Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="card text-center">
-            <p className="text-2xl font-bold text-blue-700">{activeTickets.length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Active</p>
-          </div>
-          <div className="card text-center">
-            <p className="text-2xl font-bold text-amber-600">{pending.length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Pending</p>
-          </div>
-          <div className="card text-center">
-            <p className="text-2xl font-bold text-green-600">{resolvedTickets.length}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Resolved</p>
-          </div>
-          <div className="card text-center">
-            <p className="text-2xl font-bold text-rose-600">{highPriorityActive}</p>
-            <p className="text-xs text-gray-500 mt-0.5">High Priority</p>
-          </div>
+          {[
+            { label: 'Active Tickets', value: activeTickets.length, colorClass: 'text-primary' },
+            { label: 'Pending Approval', value: pending.length, colorClass: 'text-amber-600' },
+            { label: 'Resolved', value: resolved.length, colorClass: 'text-emerald-600' },
+            { label: 'High Priority', value: highPriority, colorClass: 'text-destructive' },
+          ].map(({ label, value, colorClass }) => (
+            <Card key={label}>
+              <CardContent className="p-4 text-center">
+                <p className={cn('text-3xl font-bold tabular-nums', colorClass)}>{value}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
-        <button
-          onClick={() => navigate('/field/new')}
-          className="btn-primary w-full py-3 text-base"
-        >
-          <Plus size={20} aria-hidden="true" />
+        {/* New ticket CTA */}
+        <Button onClick={() => navigate('/field/new')} className="w-full h-12 text-base font-semibold gap-2">
+          <Plus className="h-5 w-5" aria-hidden="true" />
           Report New Issue
-        </button>
+        </Button>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[1.1fr_1.7fr] gap-4">
-          <section className="card space-y-3">
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide flex items-center gap-2">
-              <BarChart3 size={16} /> Workflow Distribution
-            </h2>
-            {statusCounts.map((entry) => {
-              const pct = tickets.length > 0 ? Math.round((entry.count / tickets.length) * 100) : 0
-              return (
-                <div key={entry.status}>
-                  <div className="flex items-center justify-between text-xs text-gray-600">
-                    <span>{STATUS_LABEL[entry.status]}</span>
-                    <span>{entry.count} ({pct}%)</span>
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.8fr] gap-5">
+          {/* Workflow Distribution */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                Workflow Distribution
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {statusCounts.map(({ status, count }) => {
+                const pct = tickets.length > 0 ? Math.round((count / tickets.length) * 100) : 0
+                return (
+                  <div key={status}>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+                      <span>{STATUS_LABEL[status]}</span>
+                      <span className="tabular-nums font-medium">{count} ({pct}%)</span>
+                    </div>
+                    <Progress value={pct} className="h-1.5" />
                   </div>
-                  <div className="mt-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-slate-500"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
-
-            <div className="pt-2 border-t space-y-2">
-              <p className="text-xs text-gray-600 font-semibold">Priority Load</p>
+                )
+              })}
+              <Separator />
               <div className="space-y-1 text-xs">
-                <p className="flex justify-between"><span className="text-rose-700">High</span><span>{priorityCounts.high}</span></p>
-                <p className="flex justify-between"><span className="text-amber-700">Medium</span><span>{priorityCounts.medium}</span></p>
-                <p className="flex justify-between"><span className="text-emerald-700">Low</span><span>{priorityCounts.low}</span></p>
+                <p className="font-semibold text-muted-foreground uppercase tracking-wide text-[10px]">Priority Load</p>
+                {[
+                  { label: 'High', count: tickets.filter(t => t.priority === 'high').length, cls: 'text-destructive' },
+                  { label: 'Medium', count: tickets.filter(t => t.priority === 'medium').length, cls: 'text-amber-600' },
+                  { label: 'Low', count: tickets.filter(t => t.priority === 'low').length, cls: 'text-emerald-600' },
+                ].map(({ label, count, cls }) => (
+                  <p key={label} className="flex justify-between">
+                    <span className={cls}>{label}</span>
+                    <span className="font-medium tabular-nums">{count}</span>
+                  </p>
+                ))}
               </div>
-            </div>
-          </section>
+            </CardContent>
+          </Card>
 
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">
-                My Tickets
-              </h2>
-              <button
-                onClick={load}
-                aria-label="Refresh tickets"
-                className="text-gray-400 hover:text-gray-600 transition"
-              >
-                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
-              </button>
+          {/* Ticket list */}
+          <section>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">My Tickets</h2>
+              <Button variant="ghost" size="icon" onClick={load} aria-label="Refresh tickets" className="h-7 w-7">
+                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+              </Button>
             </div>
 
             {error && (
-              <div className="card border-red-200 bg-red-50">
-                <p className="text-sm text-red-700 flex items-center gap-2">
-                  <AlertTriangle size={16} aria-hidden="true" /> {error}
-                </p>
-              </div>
+              <Alert variant="destructive" className="mb-3">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
             )}
 
             {loading && !error && <SkeletonDashboard />}
 
             {!loading && tickets.length === 0 && !error && (
-              <div className="card text-center py-8">
-                <CheckCircle size={32} className="mx-auto text-gray-300 mb-2" aria-hidden="true" />
-                <p className="text-gray-500 text-sm">No active tickets. Great work!</p>
-              </div>
+              <Card>
+                <CardContent className="py-10 text-center">
+                  <CheckCircle className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" aria-hidden="true" />
+                  <p className="text-muted-foreground text-sm font-medium">No active tickets</p>
+                  <p className="text-xs text-muted-foreground mt-1">Great work! Create a new ticket to get started.</p>
+                </CardContent>
+              </Card>
             )}
 
-            {tickets.map((ticket) => (
-              <button
-                key={ticket.ticket_id}
-                onClick={() => navigate(`/field/ticket/${ticket.ticket_id}`)}
-                className="card w-full text-left hover:border-blue-300 hover:shadow-md transition-all"
-              >
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <span className="text-xs font-mono text-gray-400">{ticket.ticket_id}</span>
-                  <StatusBadge status={ticket.status} />
-                </div>
-                <p className="text-sm font-medium text-gray-800 line-clamp-2 mb-3">
-                  {ticket.issue_text}
-                </p>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-400 flex items-center gap-1">
-                    <Clock size={12} aria-hidden="true" />
-                    {new Date(ticket.created_at).toLocaleDateString()}
-                  </span>
-                  <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      ticket.priority === 'high'
-                        ? 'bg-red-100 text-red-700'
-                        : ticket.priority === 'medium'
-                        ? 'bg-amber-100 text-amber-700'
-                        : 'bg-gray-100 text-gray-600'
-                    }`}
-                  >
-                    {ticket.priority?.toUpperCase()}
-                  </span>
-                </div>
-                {ticket.offline_created && (
-                  <p className="mt-1 text-xs text-amber-600">⚡ Created offline</p>
-                )}
-              </button>
-            ))}
+            <div className="space-y-2">
+              {tickets.map((ticket) => (
+                <button
+                  key={ticket.ticket_id}
+                  onClick={() => navigate(`/field/ticket/${ticket.ticket_id}`)}
+                  className={cn(
+                    'w-full text-left rounded-md border bg-card p-4 transition-all',
+                    'hover:border-primary/40 hover:shadow-sm',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
+                  )}
+                  aria-label={`View ticket ${ticket.ticket_id}: ${ticket.issue_text.slice(0, 60)}`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-2">
+                    <span className="text-[11px] font-mono text-muted-foreground">{ticket.ticket_id}</span>
+                    <StatusBadge status={ticket.status} />
+                  </div>
+                  <p className="text-sm font-medium line-clamp-2 mb-3">{ticket.issue_text}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {new Date(ticket.created_at).toLocaleDateString()}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px] font-semibold uppercase',
+                        ticket.priority === 'high'
+                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                          : ticket.priority === 'medium'
+                          ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                          : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                      )}
+                    >
+                      {ticket.priority}
+                    </Badge>
+                  </div>
+                  {ticket.offline_created && (
+                    <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400">⚡ Created offline</p>
+                  )}
+                </button>
+              ))}
+            </div>
           </section>
         </div>
 
-        <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="rounded-xl border bg-white/80 px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Throughput Today</p>
-            <p className="text-xl font-bold text-slate-800">{createdToday}</p>
-            <p className="text-xs text-gray-500">Tickets opened</p>
-          </div>
-          <div className="rounded-xl border bg-white/80 px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Resolved Today</p>
-            <p className="text-xl font-bold text-emerald-700">{resolvedToday}</p>
-            <p className="text-xs text-gray-500">Tickets closed</p>
-          </div>
-          <div className="rounded-xl border bg-white/80 px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Escalation Exposure</p>
-            <p className="text-xl font-bold text-amber-700">
-              {tickets.length ? Math.round((pending.length / tickets.length) * 100) : 0}%
-            </p>
-            <p className="text-xs text-gray-500">Pending approval share</p>
-          </div>
-          <div className="rounded-xl border bg-white/80 px-3 py-2">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Readiness Index</p>
-            <p className="text-xl font-bold text-violet-700">{Math.max(0, 100 - pending.length * 8)}%</p>
-            <p className="text-xs text-gray-500">Derived from queue pressure</p>
-          </div>
-        </section>
-      </main>
-    </div>
+        {/* Stats footer */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: 'Tickets Opened Today', value: createdToday, colorClass: 'text-primary' },
+            { label: 'Resolved Today', value: resolvedToday, colorClass: 'text-emerald-600' },
+            { label: 'Escalation Rate', value: `${tickets.length ? Math.round((pending.length / tickets.length) * 100) : 0}%`, colorClass: 'text-amber-600' },
+            { label: 'Readiness Index', value: `${Math.max(0, 100 - pending.length * 8)}%`, colorClass: 'text-violet-600' },
+          ].map(({ label, value, colorClass }) => (
+            <Card key={label}>
+              <CardContent className="p-3">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+                <p className={cn('text-xl font-bold tabular-nums mt-0.5', colorClass)}>{value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </PageContainer>
+    </AppShell>
   )
 }
+

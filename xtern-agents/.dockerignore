@@ -6,9 +6,11 @@ __pycache__/
 *.sqlite3
 *.db
 .env
-.env.*
+.env.example
 *.egg-info/
 dist/
 build/
 .git/
 .gitignore
+tests/
+eval/

@@ -1,43 +1,55 @@
-import { WifiOff, RefreshCw } from 'lucide-react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { WifiOff, RefreshCw, Wifi } from 'lucide-react'
 import { useSync } from '../hooks/useSync'
+import { cn } from '@/lib/utils'
 
 export function OfflineIndicator() {
   const { isOnline, pendingCount, syncing, sync } = useSync()
 
   if (isOnline && pendingCount === 0) return null
 
+  const label = isOnline
+    ? `Back online — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued for sync`
+    : `Offline — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} saved locally`
+
   return (
     <div
       role="status"
       aria-live="polite"
-      aria-label={
-        isOnline
-          ? `Back online — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued for sync`
-          : `Offline — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued locally`
-      }
-      className={`fixed left-3 right-3 top-3 z-50 flex items-center justify-between rounded-2xl border px-4 py-2 text-sm font-medium shadow-lg backdrop-blur ${
-        isOnline
-          ? 'border-amber-200 bg-amber-50/95 text-amber-900'
-          : 'border-rose-300 bg-rose-50/95 text-rose-900'
-      }`}
+      aria-label={label}
+      className="fixed left-3 right-3 top-3 z-50"
     >
-      <div className="flex items-center gap-2">
-        <WifiOff size={16} aria-hidden="true" />
-        {isOnline
-          ? `Back online — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued`
-          : `Offline — ${pendingCount} action${pendingCount !== 1 ? 's' : ''} queued locally`}
-      </div>
-      {isOnline && pendingCount > 0 && (
-        <button
-          onClick={sync}
-          disabled={syncing}
-          aria-label={syncing ? 'Syncing in progress' : 'Sync queued actions now'}
-          className="flex items-center gap-1 rounded-lg border border-current/20 bg-white/80 px-2 py-1 text-xs hover:bg-white disabled:opacity-60"
-        >
-          <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} aria-hidden="true" />
-          {syncing ? 'Syncing…' : 'Sync now'}
-        </button>
-      )}
+      <Alert
+        className={cn(
+          'flex items-center justify-between shadow-lg border',
+          isOnline
+            ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200'
+            : 'border-destructive/40 bg-destructive/10 text-destructive'
+        )}
+      >
+        <div className="flex items-center gap-2">
+          {isOnline ? (
+            <Wifi className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          ) : (
+            <WifiOff className="h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          )}
+          <AlertDescription className="text-sm font-medium">{label}</AlertDescription>
+        </div>
+        {isOnline && pendingCount > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={sync}
+            disabled={syncing}
+            aria-label={syncing ? 'Syncing in progress' : 'Sync queued actions now'}
+            className="ml-3 h-7 gap-1.5 text-xs border-current/20 bg-white/80 hover:bg-white dark:bg-black/20 dark:hover:bg-black/40"
+          >
+            <RefreshCw className={cn('h-3 w-3', syncing && 'animate-spin')} aria-hidden="true" />
+            {syncing ? 'Syncing…' : 'Sync now'}
+          </Button>
+        )}
+      </Alert>
     </div>
   )
 }

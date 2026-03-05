@@ -1,19 +1,80 @@
-import React, { createContext, useContext, useState } from 'react'
+import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { User, UserRole } from '../types'
+import { supabase, type SupabaseProfile } from '../lib/supabase'
 
 interface AuthContextValue {
   user: User | null
+  loading: boolean
+  // Legacy mock auth (used when Supabase is not configured)
   login: (name: string, role: UserRole) => void
   logout: () => void
+  // Supabase auth
+  signUp: (email: string, password: string, name: string, role: UserRole) => Promise<{ error: string | null }>
+  signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signInWithMagicLink: (email: string) => Promise<{ error: string | null }>
+  resetPassword: (email: string) => Promise<{ error: string | null }>
+  signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+const SUPABASE_CONFIGURED = Boolean(
+  import.meta.env.VITE_SUPABASE_URL &&
+  import.meta.env.VITE_SUPABASE_ANON_KEY &&
+  !import.meta.env.VITE_SUPABASE_URL.includes('placeholder')
+)
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(() => {
+    // Initialize from localStorage (mock auth OR Supabase cached user)
     const stored = localStorage.getItem('cummins_user')
-    return stored ? JSON.parse(stored) : null
+    return stored ? (JSON.parse(stored) as User) : null
   })
+  const [loading, setLoading] = useState(SUPABASE_CONFIGURED)
+
+  useEffect(() => {
+    if (!SUPABASE_CONFIGURED) return
+
+    // Subscribe to Supabase auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user) {
+        // Fetch profile to get name and role
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('id, name, role')
+            .eq('id', session.user.id)
+            .single<SupabaseProfile>()
+
+          if (profile) {
+            const authUser: User = {
+              id: profile.id,
+              name: profile.name,
+              role: profile.role as UserRole,
+            }
+            setUser(authUser)
+            localStorage.setItem('cummins_user', JSON.stringify(authUser))
+          }
+        } catch {
+          // Profile not yet created (race condition on signup) — use email as fallback
+          const fallback: User = {
+            id: session.user.id,
+            name: session.user.email ?? 'User',
+            role: 'tech',
+          }
+          setUser(fallback)
+        }
+      } else if (event === 'SIGNED_OUT') {
+        setUser(null)
+        localStorage.removeItem('cummins_user')
+      }
+      setLoading(false)
+    })
+
+    return () => { subscription.unsubscribe() }
+  }, [])
+
+  // ─── Legacy mock auth ────────────────────────────────────────────────────────
 
   const login = (name: string, role: UserRole) => {
     const newUser: User = {
@@ -28,10 +89,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     localStorage.removeItem('cummins_user')
     setUser(null)
+    if (SUPABASE_CONFIGURED) {
+      supabase.auth.signOut().catch(console.error)
+    }
+  }
+
+  // ─── Supabase auth ───────────────────────────────────────────────────────────
+
+  const signUp = async (email: string, password: string, name: string, role: UserRole) => {
+    if (!SUPABASE_CONFIGURED) {
+      login(name, role)
+      return { error: null }
+    }
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { name, role },
+      },
+    })
+    return { error: error?.message ?? null }
+  }
+
+  const signIn = async (email: string, password: string) => {
+    if (!SUPABASE_CONFIGURED) return { error: 'Supabase not configured — use demo login' }
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    return { error: error?.message ?? null }
+  }
+
+  const signInWithMagicLink = async (email: string) => {
+    if (!SUPABASE_CONFIGURED) return { error: 'Supabase not configured' }
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin },
+    })
+    return { error: error?.message ?? null }
+  }
+
+  const resetPassword = async (email: string) => {
+    if (!SUPABASE_CONFIGURED) return { error: 'Supabase not configured' }
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    return { error: error?.message ?? null }
+  }
+
+  const signOut = async () => {
+    if (SUPABASE_CONFIGURED) await supabase.auth.signOut()
+    localStorage.removeItem('cummins_user')
+    setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{
+      user, loading,
+      login, logout,
+      signUp, signIn, signInWithMagicLink, resetPassword, signOut,
+    }}>
       {children}
     </AuthContext.Provider>
   )

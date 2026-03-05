@@ -1,24 +1,59 @@
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import type { TicketStatus } from '../types'
 
-const CONFIG: Record<string, { label: string; classes: string }> = {
-  DRAFT: { label: 'Draft', classes: 'border border-slate-300/70 bg-slate-100/75 text-slate-700' },
-  COLLECTING_EVIDENCE: { label: 'Collecting Evidence', classes: 'border border-sky-300/70 bg-sky-100/80 text-sky-800' },
-  TRIAGING: { label: 'AI Triaging…', classes: 'border border-indigo-300/70 bg-indigo-100/80 text-indigo-800' },
-  PENDING_APPROVAL: { label: 'Pending Approval', classes: 'border border-amber-300/70 bg-amber-100/85 text-amber-800 font-semibold' },
-  APPROVED: { label: 'Approved', classes: 'border border-emerald-300/70 bg-emerald-100/80 text-emerald-800' },
-  IN_PROGRESS: { label: 'In Progress', classes: 'border border-cyan-300/70 bg-cyan-100/80 text-cyan-800' },
-  RESOLVED: { label: 'Resolved', classes: 'border border-slate-300/70 bg-slate-100/75 text-slate-500 line-through' },
+const CONFIG: Record<string, { label: string; dotClass: string; badgeClass: string }> = {
+  DRAFT: {
+    label: 'Draft',
+    dotClass: 'bg-muted-foreground',
+    badgeClass: 'border-border bg-muted text-muted-foreground',
+  },
+  COLLECTING_EVIDENCE: {
+    label: 'Collecting Evidence',
+    dotClass: 'bg-sky-500',
+    badgeClass: 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-300',
+  },
+  TRIAGING: {
+    label: 'AI Triaging…',
+    dotClass: 'bg-violet-500 animate-pulse-dot',
+    badgeClass: 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  },
+  PENDING_APPROVAL: {
+    label: 'Pending Approval',
+    dotClass: 'bg-amber-500 animate-pulse-dot',
+    badgeClass: 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300 font-semibold',
+  },
+  APPROVED: {
+    label: 'Approved',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+  },
+  IN_PROGRESS: {
+    label: 'In Progress',
+    dotClass: 'bg-cyan-500 animate-pulse-dot',
+    badgeClass: 'border-cyan-300 bg-cyan-50 text-cyan-800 dark:border-cyan-700 dark:bg-cyan-950 dark:text-cyan-300',
+  },
+  RESOLVED: {
+    label: 'Resolved',
+    dotClass: 'bg-muted-foreground/40',
+    badgeClass: 'border-border bg-muted text-muted-foreground',
+  },
 }
 
 interface Props {
   status: TicketStatus | string
+  className?: string
 }
 
-export function StatusBadge({ status }: Props) {
-  const cfg = CONFIG[status] ?? { label: status, classes: 'border border-slate-300/70 bg-slate-100/75 text-slate-700' }
+export function StatusBadge({ status, className }: Props) {
+  const cfg = CONFIG[status] ?? { label: status, dotClass: 'bg-muted-foreground', badgeClass: 'border-border bg-muted text-muted-foreground' }
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.03em] ${cfg.classes}`}>
+    <Badge
+      variant="outline"
+      className={cn('inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide', cfg.badgeClass, className)}
+    >
+      <span className={cn('h-1.5 w-1.5 rounded-full flex-shrink-0', cfg.dotClass)} aria-hidden="true" />
       {cfg.label}
-    </span>
+    </Badge>
   )
 }
