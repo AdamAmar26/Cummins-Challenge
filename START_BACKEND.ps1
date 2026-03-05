@@ -1,7 +1,7 @@
 # ============================================================
-# START_BACKEND.ps1
-# Run from project root: .\START_BACKEND.ps1
-# Opens a new terminal window with the backend running.
+# START_BACKEND.ps1  —  Xtern-Cummins local backend
+# Usage:  .\START_BACKEND.ps1  (from project root)
+# Starts FastAPI at http://localhost:8000  (SQLite, no network DB)
 # ============================================================
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -11,15 +11,20 @@ $pythonExe   = "C:\Users\Mian.Abdullah\AppData\Local\Python\pythoncore-3.11-64\p
 if (-not (Test-Path $pythonExe)) {
     $pythonExe = (Get-Command python -ErrorAction SilentlyContinue).Source
 }
+if (-not $pythonExe) { Write-Host "Python not found!" -ForegroundColor Red; exit 1 }
 
-if (-not $pythonExe) {
-    Write-Host "Python not found!" -ForegroundColor Red
-    exit 1
-}
+# Kill old instance on port 8000
+Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue |
+    ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
+Start-Sleep 1
 
-$cmd = "Write-Host 'Starting Xtern-Cummins Backend...' -ForegroundColor Cyan; " +
-       "Set-Location '$agentsDir'; " +
-       "& '$pythonExe' -m uvicorn app.main:app --app-dir '$agentsDir' --host 0.0.0.0 --port 8000; " +
+$cmd = "Write-Host '' ; " +
+       "Write-Host '  Xtern-Cummins Backend  ' -ForegroundColor Cyan ; " +
+       "Write-Host '  http://localhost:8000   ' -ForegroundColor Green ; " +
+       "Write-Host '' ; " +
+       "Set-Location '$agentsDir' ; " +
+       "& '$pythonExe' -m uvicorn app.main:app --host 0.0.0.0 --port 8000 ; " +
+       "Write-Host 'Backend stopped.' -ForegroundColor Yellow ; " +
        "Read-Host 'Press Enter to close'"
 
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $cmd
