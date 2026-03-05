@@ -67,45 +67,46 @@ describe('LiveOpsTheater', () => {
           },
         ]),
       ),
-      http.get('*/workflows/wf-live-1/events', ({ request }) => {
-        const url = new URL(request.url)
-        const after = url.searchParams.get('after_event_id')
-        if (after) return HttpResponse.json([])
-        return HttpResponse.json([
-          {
-            event_id: 1,
-            workflow_id: 'wf-live-1',
-            ticket_id: 'ticket-live-1',
-            event_type: 'WORKFLOW_STARTED',
-            agent_name: null,
-            stage: 'workflow',
-            timestamp: '2026-03-03T00:00:00Z',
-            started_at: '2026-03-03T00:00:00Z',
-            ended_at: null,
-            duration_ms: null,
-            confidence: null,
-            risk_level: null,
-            reason_codes: [],
-            payload: { source_mode: 'llm' },
-          },
-          {
-            event_id: 2,
-            workflow_id: 'wf-live-1',
-            ticket_id: 'ticket-live-1',
-            event_type: 'AGENT_STARTED',
-            agent_name: 'KnowledgeAgent',
-            stage: 'knowledge',
-            timestamp: '2026-03-03T00:00:10Z',
-            started_at: '2026-03-03T00:00:10Z',
-            ended_at: null,
-            duration_ms: null,
-            confidence: null,
-            risk_level: null,
-            reason_codes: [],
-            payload: {},
-          },
-        ])
-      }),
+      http.get('*/tickets/:ticketId/workflow/timeline', () =>
+        HttpResponse.json({
+          workflow_id: 'wf-live-1',
+          ticket_id: 'ticket-live-1',
+          events: [
+            {
+              event_id: 1,
+              workflow_id: 'wf-live-1',
+              ticket_id: 'ticket-live-1',
+              event_type: 'WORKFLOW_STARTED',
+              agent_name: null,
+              stage: 'workflow',
+              timestamp: '2026-03-03T00:00:00Z',
+              started_at: '2026-03-03T00:00:00Z',
+              ended_at: null,
+              duration_ms: null,
+              confidence: null,
+              risk_level: null,
+              reason_codes: [],
+              payload: { source_mode: 'llm' },
+            },
+            {
+              event_id: 2,
+              workflow_id: 'wf-live-1',
+              ticket_id: 'ticket-live-1',
+              event_type: 'AGENT_STARTED',
+              agent_name: 'KnowledgeAgent',
+              stage: 'knowledge',
+              timestamp: '2026-03-03T00:00:10Z',
+              started_at: '2026-03-03T00:00:10Z',
+              ended_at: null,
+              duration_ms: null,
+              confidence: null,
+              risk_level: null,
+              reason_codes: [],
+              payload: {},
+            },
+          ],
+        }),
+      ),
       http.get('*/workflows/wf-live-1/status', () =>
         HttpResponse.json({
           workflow_id: 'wf-live-1',
@@ -123,7 +124,7 @@ describe('LiveOpsTheater', () => {
 
     renderWithProviders(<LiveOpsTheater />, '/supervisor/live?ticketId=ticket-live-1&workflowId=wf-live-1')
 
-    expect(await screen.findByText('Stage Rail')).toBeInTheDocument()
+    expect(await screen.findByText('Workflow Timeline')).toBeInTheDocument()
     expect(await screen.findByText('Workflow started')).toBeInTheDocument()
     expect(await screen.findByText('Fallback engaged')).toBeInTheDocument()
     expect(await screen.findAllByText('Fallback')).not.toHaveLength(0)

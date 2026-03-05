@@ -75,8 +75,8 @@ describe('EscalationQueue', () => {
 
     renderWithProviders(<EscalationQueue />, '/supervisor/escalations')
 
-    const meter = await screen.findByRole('progressbar')
-    expect(meter).toHaveAttribute('aria-valuenow', '25')
-    expect(await screen.findByText('HIGH RISK')).toBeInTheDocument()
+    expect(await screen.findByText('High Risk')).toBeInTheDocument()
+    expect(await screen.findByText('Engine overheating')).toBeInTheDocument()
+    expect(await screen.findByText(/1 pending approval/)).toBeInTheDocument()
   })
 })

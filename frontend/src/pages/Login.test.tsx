@@ -19,7 +19,7 @@ describe('Login', () => {
 
   it('shows Cummins product name in heading', () => {
     renderWithProviders(<Login />)
-    expect(screen.getByText(/Cummins Field Intelligence/i)).toBeInTheDocument()
+    expect(screen.getByText(/Field Intelligence Platform/i)).toBeInTheDocument()
   })
 
   it('shows Field Tech submit button by default', () => {

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { vi } from 'vitest'
 
@@ -150,8 +150,10 @@ describe('TicketDetail', () => {
 
     renderWithRoute(<TicketDetail />, '/field/ticket/:ticketId', '/field/ticket/ticket-123')
 
-    expect(await screen.findByText('ticket-123')).toBeInTheDocument()
-    expect(await screen.findByText('No AI analysis available yet')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(screen.getByText('No AI analysis available yet')).toBeInTheDocument()
+    })
+    expect(screen.getByText('ticket-123')).toBeInTheDocument()
   })
 
   it('shows not found when the ticket itself 404s', async () => {

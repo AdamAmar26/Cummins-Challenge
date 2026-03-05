@@ -28,8 +28,8 @@ const SUPERVISOR_NAV = [
   { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
 ]
 
-const AGENT_NAMES = ['', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
-const STATUSES = ['', 'logged', 'pending_approval', 'approved', 'denied', 'info_requested']
+const AGENT_NAMES = ['_all', 'KnowledgeAgent', 'EvidenceAgent', 'TriageAgent', 'EscalationAgent']
+const STATUSES = ['_all', 'logged', 'pending_approval', 'approved', 'denied', 'info_requested']
 const LIMIT = 50
 
 const AGENT_BADGE_CLASS: Record<string, string> = {
@@ -61,13 +61,13 @@ export default function AuditLog() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [filter, setFilter] = useState({ agent_name: '', ticket_id: '', status: '' })
+  const [filter, setFilter] = useState({ agent_name: '_all', ticket_id: '', status: '_all' })
   const [offset, setOffset] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await fetchLogs({ agent_name: filter.agent_name || undefined, ticket_id: filter.ticket_id || undefined, status: filter.status || undefined, limit: LIMIT, offset })
+      const result = await fetchLogs({ agent_name: filter.agent_name === '_all' ? undefined : filter.agent_name, ticket_id: filter.ticket_id || undefined, status: filter.status === '_all' ? undefined : filter.status, limit: LIMIT, offset })
       setLogs(result.logs)
       setTotal(result.total)
     } catch {}
@@ -131,13 +131,13 @@ export default function AuditLog() {
           <Select value={filter.agent_name} onValueChange={v => setFilter(f => ({ ...f, agent_name: v }))}>
             <SelectTrigger aria-label="Filter by agent"><SelectValue placeholder="All agents" /></SelectTrigger>
             <SelectContent>
-              {AGENT_NAMES.map(a => <SelectItem key={a || '_all'} value={a}>{a || 'All agents'}</SelectItem>)}
+              {AGENT_NAMES.map(a => <SelectItem key={a} value={a}>{a === '_all' ? 'All agents' : a}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={filter.status} onValueChange={v => setFilter(f => ({ ...f, status: v }))}>
             <SelectTrigger aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
             <SelectContent>
-              {STATUSES.map(s => <SelectItem key={s || '_all'} value={s}>{s ? s.replace(/_/g, ' ') : 'All statuses'}</SelectItem>)}
+              {STATUSES.map(s => <SelectItem key={s} value={s}>{s === '_all' ? 'All statuses' : s.replace(/_/g, ' ')}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -147,7 +147,7 @@ export default function AuditLog() {
         {!loading && logs.length === 0 && (
           <Card>
             <CardContent className="py-10 text-center">
-              <p className="text-muted-foreground text-sm">No logs match the current filter.</p>
+              <p className="text-muted-foreground text-sm">No log entries found.</p>
             </CardContent>
           </Card>
         )}

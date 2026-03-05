@@ -36,7 +36,7 @@ describe('AuditLog', () => {
       ),
     )
     renderWithProviders(<AuditLog />)
-    expect(await screen.findByText(/decision log/i)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /audit log/i })).toBeInTheDocument()
   })
 
   it('shows decision log entries when data is available', async () => {
@@ -69,6 +69,6 @@ describe('AuditLog', () => {
       ),
     )
     renderWithProviders(<AuditLog />)
-    expect(await screen.findByText(/showing 1 of 42/i)).toBeInTheDocument()
+    expect(await screen.findByText(/42 decision records/i)).toBeInTheDocument()
   })
 })

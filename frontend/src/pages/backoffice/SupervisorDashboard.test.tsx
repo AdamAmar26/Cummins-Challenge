@@ -158,12 +158,11 @@ describe('SupervisorDashboard', () => {
 
     renderWithProviders(<SupervisorDashboard />, '/supervisor')
 
-    expect(await screen.findByText('77% confidence')).toBeInTheDocument()
-    expect(await screen.findByText('HIGH RISK')).toBeInTheDocument()
-    expect(await screen.findByText('Ticket Lifecycle')).toBeInTheDocument()
+    expect(await screen.findByText('High Risk')).toBeInTheDocument()
+    expect(await screen.findByText('Workflow Distribution')).toBeInTheDocument()
     expect(await screen.findByText('ticket-in-progress')).toBeInTheDocument()
-    expect(await screen.findByText('Active Ticket Flow (2)')).toBeInTheDocument()
-    expect(await screen.findByText('AI Operations Intelligence')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: /open live theater/i })).toBeInTheDocument()
+    expect(await screen.findByText('Recent Tickets')).toBeInTheDocument()
+    expect(await screen.findByText('Service Command Center')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /review all/i })).toBeInTheDocument()
   })
 })

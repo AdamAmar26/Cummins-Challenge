@@ -49,13 +49,13 @@ describe('FieldDashboard', () => {
     )
   })
 
-  it('renders field operations header with user name', async () => {
+  it('renders field service header with user name', async () => {
     server.use(
       http.get('*/tickets', () => HttpResponse.json([])),
     )
     renderWithProviders(<FieldDashboard />)
-    expect(await screen.findByText('J. Martinez')).toBeInTheDocument()
-    expect(screen.getByText(/field operations/i)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /j\. martinez/i })).toBeInTheDocument()
+    expect(screen.getByText(/field service/i)).toBeInTheDocument()
   })
 
   it('shows Report New Issue button', async () => {
@@ -96,11 +96,8 @@ describe('FieldDashboard', () => {
       http.get('*/tickets', () => HttpResponse.json([mockTicket])),
     )
     renderWithProviders(<FieldDashboard />)
-    const activeItems = await screen.findAllByText('Active')
-    expect(activeItems.length).toBeGreaterThan(0)
-    const pendingItems = await screen.findAllByText('Pending')
-    expect(pendingItems.length).toBeGreaterThan(0)
-    const resolvedItems = await screen.findAllByText('Resolved')
-    expect(resolvedItems.length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Active Tickets')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Pending Approval')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('Resolved')).length).toBeGreaterThan(0)
   })
 })
