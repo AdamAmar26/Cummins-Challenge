@@ -14,8 +14,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS public.profiles (
   id          UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  name        TEXT NOT NULL,
+  full_name   TEXT NOT NULL,
   role        TEXT NOT NULL CHECK (role IN ('tech', 'supervisor', 'admin')),
+  employee_id TEXT,
+  site        TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -23,11 +25,13 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 BEGIN
-  INSERT INTO public.profiles (id, name, role)
+  INSERT INTO public.profiles (id, full_name, role, employee_id, site)
   VALUES (
     NEW.id,
-    COALESCE(NEW.raw_user_meta_data->>'name', NEW.email),
-    COALESCE(NEW.raw_user_meta_data->>'role', 'tech')
+    COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', NEW.email),
+    COALESCE(NEW.raw_user_meta_data->>'role', 'tech'),
+    NEW.raw_user_meta_data->>'employee_id',
+    NEW.raw_user_meta_data->>'site'
   )
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
@@ -66,17 +70,19 @@ CREATE INDEX IF NOT EXISTS idx_service_tickets_created_at ON public.service_tick
 -- ─── decision_logs ───────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS public.decision_logs (
-  id               SERIAL PRIMARY KEY,
-  ticket_id        TEXT NOT NULL,
-  workflow_id      TEXT NOT NULL,
-  agent_name       TEXT NOT NULL,
-  status           TEXT NOT NULL DEFAULT 'logged',
-  input_json       TEXT NOT NULL DEFAULT '{}',
-  output_json      TEXT NOT NULL DEFAULT '{}',
-  confidence_score FLOAT,
-  risk_level       TEXT,
-  created_by       UUID REFERENCES auth.users(id),
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                  SERIAL PRIMARY KEY,
+  ticket_id           TEXT NOT NULL,
+  workflow_id         TEXT NOT NULL,
+  agent_name          TEXT NOT NULL,
+  agent_version       TEXT,
+  status              TEXT NOT NULL DEFAULT 'logged',
+  input_json          TEXT NOT NULL DEFAULT '{}',
+  output_json         TEXT NOT NULL DEFAULT '{}',
+  confidence_score    FLOAT,
+  escalation_required BOOLEAN NOT NULL DEFAULT false,
+  risk_level          TEXT,
+  created_by          UUID REFERENCES auth.users(id),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_decision_logs_ticket_id ON public.decision_logs(ticket_id);
@@ -87,7 +93,7 @@ CREATE INDEX IF NOT EXISTS idx_decision_logs_created_by ON public.decision_logs(
 
 CREATE TABLE IF NOT EXISTS public.approval_records (
   id              SERIAL PRIMARY KEY,
-  log_id          INTEGER NOT NULL REFERENCES public.decision_logs(id),
+  decision_log_id INTEGER NOT NULL REFERENCES public.decision_logs(id),
   ticket_id       TEXT NOT NULL,
   supervisor_id   TEXT NOT NULL,
   supervisor_name TEXT NOT NULL,
@@ -97,20 +103,24 @@ CREATE TABLE IF NOT EXISTS public.approval_records (
 );
 
 CREATE INDEX IF NOT EXISTS idx_approval_records_ticket_id ON public.approval_records(ticket_id);
-CREATE INDEX IF NOT EXISTS idx_approval_records_log_id ON public.approval_records(log_id);
+CREATE INDEX IF NOT EXISTS idx_approval_records_log_id ON public.approval_records(decision_log_id);
 
 -- ─── workflow_events ─────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS public.workflow_events (
-  event_id    SERIAL PRIMARY KEY,
-  workflow_id TEXT NOT NULL,
-  ticket_id   TEXT NOT NULL,
-  event_type  TEXT NOT NULL,
-  stage       TEXT NOT NULL,
-  payload     JSONB,
-  duration_ms INTEGER,
-  timestamp   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  ended_at    TIMESTAMPTZ
+  event_id     SERIAL PRIMARY KEY,
+  workflow_id  TEXT NOT NULL,
+  ticket_id    TEXT NOT NULL,
+  event_type   TEXT NOT NULL,
+  agent_name   TEXT,
+  stage        TEXT NOT NULL,
+  confidence   FLOAT,
+  risk_level   TEXT,
+  reason_codes TEXT[] DEFAULT '{}',
+  payload      JSONB,
+  duration_ms  INTEGER,
+  timestamp    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at     TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_workflow_events_workflow_id ON public.workflow_events(workflow_id);

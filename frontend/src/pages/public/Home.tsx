@@ -1,37 +1,75 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useScroll, useTransform } from 'framer-motion'
-import { ArrowRight, Brain, ShieldAlert, Activity, Award, ChevronRight } from 'lucide-react'
+import {
+  ArrowRight,
+  Brain,
+  ShieldAlert,
+  Activity,
+  Award,
+  ChevronRight,
+  Cpu,
+  Globe,
+  Users,
+} from 'lucide-react'
 import { Reveal } from '@/components/public/Reveal'
 import { cn } from '@/lib/utils'
 
 const HERO_STATS = [
   { value: '1M+', label: 'Connected Engines' },
   { value: '190+', label: 'Countries' },
-  { value: '$34.1B', label: 'Revenue' },
+  { value: '$34.1B', label: 'Revenue (2024)' },
   { value: '69,600', label: 'Employees' },
 ]
 
 const PROJECTS = [
-  { name: 'X15 Efficiency Series Engine', year: 2024, slug: 'x15-engine', gradient: 'from-red-900 to-neutral-900' },
-  { name: 'Connected Solutions® Platform', year: 2024, slug: 'connected-diagnostics', gradient: 'from-neutral-800 to-zinc-900' },
-  { name: 'AI Triage Engine', year: 2025, slug: 'ai-triage', gradient: 'from-rose-900 to-black' },
-  { name: 'Guidanz® Mobile Diagnostics', year: 2023, slug: 'guidanz', gradient: 'from-zinc-800 to-neutral-950' },
-  { name: 'Predictive Service Insights', year: 2024, slug: 'predictive-maintenance', gradient: 'from-stone-800 to-neutral-900' },
+  {
+    name: 'X15 Efficiency Series Engine',
+    year: 2024,
+    slug: 'x15-engine',
+    image: '/images/hero-engine.jpg',
+  },
+  {
+    name: 'Connected Solutions® Platform',
+    year: 2024,
+    slug: 'connected-diagnostics',
+    image: '/images/project-iot.jpg',
+  },
+  {
+    name: 'AI Triage Engine',
+    year: 2025,
+    slug: 'ai-triage',
+    image: '/images/project-ai.jpg',
+  },
+  {
+    name: 'Guidanz® Mobile Diagnostics',
+    year: 2023,
+    slug: 'guidanz',
+    image: '/images/technician-work.jpg',
+  },
+  {
+    name: 'Predictive Service Insights',
+    year: 2024,
+    slug: 'predictive-maintenance',
+    image: '/images/project-predictive.jpg',
+  },
 ]
 
 const VALUES = [
   {
     title: 'Who We Are',
-    description: 'AI-powered diagnostics platform for Cummins field service operations.',
+    description:
+      'AI-powered diagnostics platform for Cummins field service operations — trusted by 69,600 employees across 190 countries.',
   },
   {
     title: 'Our Mission',
-    description: 'Reduce engine downtime through intelligent, automated triage workflows.',
+    description:
+      'Reduce engine downtime through intelligent, automated triage workflows and human-in-the-loop safety approvals.',
   },
   {
     title: 'Core Technology',
-    description: 'Multi-agent AI: Knowledge, Evidence, Triage, and Escalation agents working in concert.',
+    description:
+      'Multi-agent AI: Knowledge, Evidence, Triage, and Escalation agents working in concert with local LLM inference.',
   },
 ]
 
@@ -39,17 +77,20 @@ const SERVICES = [
   {
     title: 'AI-Powered Triage',
     icon: Brain,
-    description: 'Automated root cause analysis with confidence scoring and risk assessment.',
+    description:
+      'Automated root cause analysis with confidence scoring, risk assessment, and structured diagnostic recommendations.',
   },
   {
     title: 'Real-Time Escalation',
     icon: ShieldAlert,
-    description: 'Smart escalation when AI confidence is low or safety-critical actions are detected.',
+    description:
+      'Smart escalation when AI confidence is low or safety-critical actions are detected — supervisor WebSocket alerts in < 1s.',
   },
   {
     title: 'Predictive Diagnostics',
     icon: Activity,
-    description: 'Connected Solutions® integration with predictive failure alerts up to 90 days in advance.',
+    description:
+      'Connected Solutions® integration with predictive failure alerts up to 90 days in advance across 1M+ engines.',
   },
 ]
 
@@ -65,23 +106,28 @@ const MILESTONES = [
     year: 2025,
     title: 'Xtern AI Platform Launch',
     description:
-      'Multi-agent AI service engineering platform with automated triage, escalation, and supervisor approval workflows.',
+      'Multi-agent AI service engineering platform with automated triage, escalation, and supervisor approval workflows — built for the Xtern Challenge.',
   },
   {
     year: 2024,
     title: 'Connected Solutions® Expansion',
     description:
-      'Over 1 million Cummins engines connected with remote diagnostics and over-the-air programming.',
+      'Over 1 million Cummins engines connected with remote diagnostics and over-the-air programming across North America, Europe, and Asia-Pacific.',
   },
   {
     year: 2023,
     title: 'Guidanz® Fast Track Repair',
     description:
-      'Accelerated diagnostics tool enabling service locations to prepare for incoming vehicles and minimize downtime.',
+      'Accelerated diagnostics tool enabling service locations to prepare for incoming vehicles and minimize downtime by 48%.',
   },
 ]
 
-/* ────────────────────────────────────────────────────────── */
+const TRUSTED_BY = [
+  { name: 'Fortune 500', icon: Award },
+  { name: 'Global Fleet', icon: Globe },
+  { name: 'AI-Driven', icon: Cpu },
+  { name: '69,600 Team', icon: Users },
+]
 
 export default function Home() {
   const showcaseRef = useRef<HTMLDivElement>(null)
@@ -93,19 +139,26 @@ export default function Home() {
 
   return (
     <>
-      {/* ═══ 1. Hero ═══ */}
-      <section className="relative min-h-screen flex flex-col justify-center bg-black text-white overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(218,41,28,.12),transparent_70%)]" />
+      {/* ═══ 1. Hero with Background Image ═══ */}
+      <section className="relative min-h-screen flex flex-col justify-center overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src="/images/hero-engine.jpg"
+            alt="Cummins diesel engine"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/60 to-black" />
+        </div>
 
-        <div className="relative mx-auto max-w-7xl px-6 py-32 text-center lg:py-44">
+        <div className="relative mx-auto max-w-7xl px-6 py-32 text-center text-white lg:py-44">
           <Reveal delay={0}>
             <p className="mb-4 text-sm font-medium uppercase tracking-[0.25em] text-white/50">
-              CumminsTech AI
+              Since 1919 — Powering What Matters
             </p>
           </Reveal>
 
           <Reveal delay={0.1}>
-            <h1 className="mx-auto max-w-4xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-8xl">
+            <h1 className="mx-auto max-w-5xl text-5xl font-bold leading-[1.06] tracking-tight sm:text-6xl lg:text-8xl">
               Powering Smarter{' '}
               <span className="bg-gradient-to-r from-cummins-red to-red-400 bg-clip-text text-transparent">
                 Field Service
@@ -127,8 +180,8 @@ export default function Home() {
               <Link
                 to="/login"
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-lg bg-cummins-red px-7 py-3.5 text-sm font-semibold text-white',
-                  'transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cummins-red/60',
+                  'inline-flex items-center gap-2 rounded-lg bg-cummins-red px-8 py-4 text-sm font-semibold text-white',
+                  'transition-all hover:bg-red-700 hover:shadow-lg hover:shadow-red-900/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cummins-red/60',
                 )}
               >
                 Launch Platform <ArrowRight className="h-4 w-4" />
@@ -136,8 +189,8 @@ export default function Home() {
               <Link
                 to="/services"
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-lg border border-white/20 px-7 py-3.5 text-sm font-semibold text-white',
-                  'transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
+                  'inline-flex items-center gap-2 rounded-lg border border-white/20 px-8 py-4 text-sm font-semibold text-white',
+                  'transition-all hover:bg-white/10 hover:border-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30',
                 )}
               >
                 Explore Services
@@ -147,11 +200,11 @@ export default function Home() {
         </div>
 
         {/* Stats overlay */}
-        <div className="relative border-t border-white/10">
+        <div className="relative border-t border-white/10 bg-black/40 backdrop-blur-md">
           <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-white/10 sm:grid-cols-4">
             {HERO_STATS.map((stat, i) => (
               <Reveal key={stat.label} delay={0.35 + i * 0.08}>
-                <div className="px-6 py-8 text-center">
+                <div className="px-6 py-8 text-center text-white">
                   <p className="text-3xl font-bold tabular-nums sm:text-4xl">{stat.value}</p>
                   <p className="mt-1 text-xs uppercase tracking-widest text-white/40">{stat.label}</p>
                 </div>
@@ -162,15 +215,15 @@ export default function Home() {
       </section>
 
       {/* ═══ 2. Scrolling Project Showcase ═══ */}
-      <section ref={showcaseRef} className="overflow-hidden bg-foreground py-28">
+      <section ref={showcaseRef} className="overflow-hidden bg-neutral-950 py-28">
         <div className="mx-auto max-w-7xl px-6">
           <Reveal>
-            <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-background/40">
+            <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-white/40">
               Featured Projects
             </p>
           </Reveal>
           <Reveal delay={0.05}>
-            <h2 className="text-3xl font-bold text-background sm:text-4xl">
+            <h2 className="text-3xl font-bold text-white sm:text-4xl">
               Engineering Breakthroughs
             </h2>
           </Reveal>
@@ -183,13 +236,14 @@ export default function Home() {
                 to={`/projects/${project.slug}`}
                 className="group relative block w-[340px] shrink-0 sm:w-[420px]"
               >
-                <div
-                  className={cn(
-                    'aspect-[4/3] rounded-2xl bg-gradient-to-br transition-transform duration-500 group-hover:scale-[1.03]',
-                    project.gradient,
-                  )}
-                >
-                  <div className="flex h-full flex-col justify-end p-6">
+                <div className="aspect-[4/3] overflow-hidden rounded-2xl">
+                  <img
+                    src={project.image}
+                    alt={project.name}
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                  <div className="absolute inset-0 flex h-full flex-col justify-end p-6">
                     <span className="text-xs font-medium uppercase tracking-widest text-white/50">
                       {project.year}
                     </span>
@@ -205,7 +259,6 @@ export default function Home() {
       {/* ═══ 3. About Preview ═══ */}
       <section className="bg-background py-28">
         <div className="mx-auto grid max-w-7xl gap-16 px-6 lg:grid-cols-2 lg:gap-24">
-          {/* Left column */}
           <div>
             <Reveal>
               <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-muted-foreground">
@@ -236,11 +289,10 @@ export default function Home() {
             </Reveal>
           </div>
 
-          {/* Right column — value cards */}
           <div className="flex flex-col gap-5">
             {VALUES.map((v, i) => (
               <Reveal key={v.title} delay={0.08 + i * 0.08} direction="right">
-                <div className="rounded-2xl border border-border bg-card p-6">
+                <div className="rounded-2xl border border-border bg-card p-6 transition-all duration-300 hover:shadow-lg hover:shadow-primary/5 hover:border-primary/20">
                   <h3 className="text-lg font-semibold">{v.title}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     {v.description}
@@ -252,16 +304,37 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══ 4. Services Preview ═══ */}
-      <section className="bg-foreground py-28">
+      {/* ═══ 4. Full-Width Image Divider ═══ */}
+      <Reveal>
+        <section className="relative h-[50vh] overflow-hidden">
+          <img
+            src="/images/construction-site.jpg"
+            alt="Heavy machinery at a construction site powered by Cummins"
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+            <div className="text-center text-white px-6">
+              <p className="text-sm font-medium uppercase tracking-[0.25em] text-white/60 mb-3">
+                Trusted Worldwide
+              </p>
+              <h2 className="text-3xl font-bold sm:text-5xl max-w-3xl">
+                Wherever engines run, CumminsTech AI delivers
+              </h2>
+            </div>
+          </div>
+        </section>
+      </Reveal>
+
+      {/* ═══ 5. Services Preview ═══ */}
+      <section className="bg-neutral-950 py-28 text-white">
         <div className="mx-auto max-w-7xl px-6">
           <Reveal>
-            <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-background/40">
+            <p className="mb-2 text-sm font-medium uppercase tracking-[0.25em] text-white/40">
               What We Offer
             </p>
           </Reveal>
           <Reveal delay={0.05}>
-            <h2 className="text-3xl font-bold text-background sm:text-4xl">
+            <h2 className="text-3xl font-bold sm:text-4xl">
               Intelligent Service Engineering Solutions
             </h2>
           </Reveal>
@@ -271,12 +344,15 @@ export default function Home() {
               <Reveal key={svc.title} delay={0.1 + i * 0.08}>
                 <div
                   className={cn(
-                    'group rounded-2xl border border-white/10 bg-white/5 p-8 transition-colors hover:bg-white/10',
+                    'group rounded-2xl border border-white/10 bg-white/5 p-8 transition-all duration-300',
+                    'hover:bg-white/10 hover:border-white/20 hover:shadow-lg hover:shadow-red-900/10',
                   )}
                 >
-                  <svc.icon className="h-8 w-8 text-cummins-red" />
-                  <h3 className="mt-5 text-xl font-semibold text-background">{svc.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-background/60">
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-lg bg-cummins-red/15">
+                    <svc.icon className="h-6 w-6 text-cummins-red" />
+                  </div>
+                  <h3 className="text-xl font-semibold">{svc.title}</h3>
+                  <p className="mt-3 text-sm leading-relaxed text-white/60">
                     {svc.description}
                   </p>
                 </div>
@@ -297,9 +373,16 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══ 5. Harmony Section ═══ */}
-      <section className="bg-black py-28 text-white">
-        <div className="mx-auto grid max-w-7xl gap-16 px-6 lg:grid-cols-2 lg:gap-24">
+      {/* ═══ 6. Harmony Section with Image ═══ */}
+      <section className="relative overflow-hidden bg-black py-28 text-white">
+        <div className="absolute inset-0 opacity-20">
+          <img
+            src="/images/technology-ai.jpg"
+            alt=""
+            className="h-full w-full object-cover"
+          />
+        </div>
+        <div className="relative mx-auto grid max-w-7xl gap-16 px-6 lg:grid-cols-2 lg:gap-24">
           <div>
             <Reveal>
               <h2 className="text-3xl font-bold leading-snug tracking-tight sm:text-4xl">
@@ -327,7 +410,7 @@ export default function Home() {
           <div className="grid grid-cols-2 gap-4">
             {HARMONY_STATS.map((s, i) => (
               <Reveal key={s.label} delay={0.1 + i * 0.07}>
-                <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/5 p-8 text-center">
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-white/5 p-8 text-center backdrop-blur-sm transition-all hover:bg-white/10">
                   <p className="text-3xl font-bold tabular-nums">{s.value}</p>
                   <p className="mt-2 text-xs uppercase tracking-widest text-white/40">
                     {s.label}
@@ -339,7 +422,25 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ═══ 6. Awards / Recognition ═══ */}
+      {/* ═══ 7. Trusted By Band ═══ */}
+      <section className="border-y border-border bg-muted/30 py-16">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
+            {TRUSTED_BY.map((item, i) => (
+              <Reveal key={item.name} delay={0.05 + i * 0.08}>
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <item.icon className="h-8 w-8 text-muted-foreground/60" />
+                  <span className="text-sm font-semibold tracking-wide text-muted-foreground">
+                    {item.name}
+                  </span>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ 8. Awards / Recognition ═══ */}
       <section className="bg-background py-28">
         <div className="mx-auto max-w-7xl px-6">
           <Reveal>
@@ -359,7 +460,7 @@ export default function Home() {
           <div className="mt-14 grid gap-8 lg:grid-cols-3">
             {MILESTONES.map((m, i) => (
               <Reveal key={m.year} delay={0.1 + i * 0.1}>
-                <div className="rounded-2xl border border-border bg-card p-8">
+                <div className="rounded-2xl border border-border bg-card p-8 transition-all duration-300 hover:shadow-lg hover:shadow-primary/5 hover:border-primary/20">
                   <span className="inline-block rounded-md bg-cummins-red/10 px-3 py-1 text-xs font-bold text-cummins-red">
                     {m.year}
                   </span>

@@ -1,5 +1,5 @@
--- ─────────────────────────────────────────────────────────────────────────────
--- 002 · Demo seed data
+﻿-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+-- 002 Â· Demo seed data
 --
 -- Creates demo profiles (non-auth users for display purposes), sample service
 -- tickets across all status states, decision logs, approval records, and
@@ -7,35 +7,35 @@
 --
 -- Auth users (email + password) must be created via Supabase Auth Console or
 -- the invite script (scripts/create_demo_users.ts).  The UUIDs below are
--- placeholders — replace with real auth.users.id values after creation.
--- ─────────────────────────────────────────────────────────────────────────────
+-- placeholders â€” replace with real auth.users.id values after creation.
+-- â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 BEGIN;
 
--- ── Demo user UUIDs (replace after creating in Supabase Auth) ────────────────
+-- â”€â”€ Demo user UUIDs (replace after creating in Supabase Auth) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 DO $$
 BEGIN
   -- Tech 1: Jordan Rivera  (field technician)
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000001') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = '98c93085-9e1a-4a6e-be04-6451b002367b') THEN
     INSERT INTO public.profiles (id, full_name, role, employee_id, site)
-    VALUES ('00000000-0000-0000-0000-000000000001', 'Jordan Rivera', 'tech', 'EMP-1001', 'Columbus Plant');
+    VALUES ('98c93085-9e1a-4a6e-be04-6451b002367b', 'Jordan Rivera', 'tech', 'EMP-1001', 'Columbus Plant');
   END IF;
 
   -- Tech 2: Sam Chen  (field technician)
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000002') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = 'e083ed4c-1003-4a41-8689-34d58cec793d') THEN
     INSERT INTO public.profiles (id, full_name, role, employee_id, site)
-    VALUES ('00000000-0000-0000-0000-000000000002', 'Sam Chen', 'tech', 'EMP-1002', 'Seymour Plant');
+    VALUES ('e083ed4c-1003-4a41-8689-34d58cec793d', 'Sam Chen', 'tech', 'EMP-1002', 'Seymour Plant');
   END IF;
 
   -- Supervisor: Morgan Clarke
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = '00000000-0000-0000-0000-000000000010') THEN
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = '2576ab02-56bd-4c30-8c15-8395eb5a175e') THEN
     INSERT INTO public.profiles (id, full_name, role, employee_id, site)
-    VALUES ('00000000-0000-0000-0000-000000000010', 'Morgan Clarke', 'supervisor', 'MGR-2001', 'Columbus Plant');
+    VALUES ('2576ab02-56bd-4c30-8c15-8395eb5a175e', 'Morgan Clarke', 'supervisor', 'MGR-2001', 'Columbus Plant');
   END IF;
 END $$;
 
 
--- ── Service Tickets ───────────────────────────────────────────────────────────
+-- â”€â”€ Service Tickets â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 INSERT INTO public.service_tickets (
   ticket_id, workflow_id, status, priority,
@@ -48,94 +48,94 @@ INSERT INTO public.service_tickets (
 (
   'TKT-DEMO-001', 'WF-DEMO-001', 'RESOLVED', 'high',
   'Engine oil pressure warning light on X15 engine. Pressure reading 28 PSI at idle, drops to 22 PSI under load. Last oil change 1,200 hrs ago.',
-  'Columbus Plant – Bay 3, Unit #C-042',
+  'Columbus Plant â€“ Bay 3, Unit #C-042',
   'Jordan Rivera', 'Morgan Clarke',
   '{"fault_codes":["SPN 100 FMI 1","SPN 100 FMI 18"],"oil_pressure_psi":28,"engine_temp_f":215,"hours_since_service":1200}',
   false,
-  '00000000-0000-0000-0000-000000000001'
+  '98c93085-9e1a-4a6e-be04-6451b002367b'
 ),
 
 -- Pending approval
 (
   'TKT-DEMO-002', 'WF-DEMO-002', 'PENDING_APPROVAL', 'high',
   'Coolant leak detected at cylinder head gasket area on ISX15 engine. Coolant loss ~0.5L per 8-hr shift. White smoke from exhaust on cold start.',
-  'Seymour Plant – Bay 7, Unit #S-019',
+  'Seymour Plant â€“ Bay 7, Unit #S-019',
   'Sam Chen', 'Morgan Clarke',
   '{"fault_codes":["SPN 110 FMI 0","SPN 111 FMI 1"],"coolant_temp_f":240,"coolant_level":"low","white_smoke":true}',
   false,
-  '00000000-0000-0000-0000-000000000002'
+  'e083ed4c-1003-4a41-8689-34d58cec793d'
 ),
 
 -- In progress
 (
   'TKT-DEMO-003', 'WF-DEMO-003', 'IN_PROGRESS', 'medium',
   'Turbocharger boost pressure below spec on QSK50. Boost reads 18 PSI vs expected 26 PSI at rated RPM. No audible whistle or visible oil leak at turbo.',
-  'Columbus Plant – Bay 1, Unit #C-007',
+  'Columbus Plant â€“ Bay 1, Unit #C-007',
   'Jordan Rivera', NULL,
   '{"fault_codes":["SPN 102 FMI 18"],"boost_psi":18,"expected_boost_psi":26,"exhaust_smoke":"none"}',
   false,
-  '00000000-0000-0000-0000-000000000001'
+  '98c93085-9e1a-4a6e-be04-6451b002367b'
 ),
 
 -- Triaging
 (
   'TKT-DEMO-004', 'WF-DEMO-004', 'TRIAGING', 'medium',
   'Intermittent DEF system fault on B6.7 engine. SCR efficiency below 70%, urea dosing unstable. Code clears after restart but returns within 30 min.',
-  'Seymour Plant – Bay 2, Unit #S-033',
+  'Seymour Plant â€“ Bay 2, Unit #S-033',
   'Sam Chen', NULL,
   '{"fault_codes":["SPN 4364 FMI 18","SPN 3361 FMI 2"],"scr_efficiency_pct":68,"def_level_pct":45}',
   false,
-  '00000000-0000-0000-0000-000000000002'
+  'e083ed4c-1003-4a41-8689-34d58cec793d'
 ),
 
 -- Collecting evidence
 (
   'TKT-DEMO-005', 'WF-DEMO-005', 'COLLECTING_EVIDENCE', 'low',
-  'Unusual vibration felt at 1400–1600 RPM range on ISB 6.7. Vibration isolated to front of engine, possibly belt or harmonic balancer.',
-  'Columbus Plant – Bay 5, Unit #C-088',
+  'Unusual vibration felt at 1400â€“1600 RPM range on ISB 6.7. Vibration isolated to front of engine, possibly belt or harmonic balancer.',
+  'Columbus Plant â€“ Bay 5, Unit #C-088',
   'Jordan Rivera', NULL,
   '{"fault_codes":[],"vibration_rpm_range":"1400-1600","location":"front of engine"}',
   false,
-  '00000000-0000-0000-0000-000000000001'
+  '98c93085-9e1a-4a6e-be04-6451b002367b'
 ),
 
 -- Draft (offline created)
 (
   'TKT-DEMO-006', 'WF-DEMO-006', 'DRAFT', 'low',
   'Fuel filter clogged indicator light on. Fuel consumption increased ~15% over past week.',
-  'Remote Site Alpha – Generator Set #R-004',
+  'Remote Site Alpha â€“ Generator Set #R-004',
   'Jordan Rivera', NULL,
   '{"fault_codes":["SPN 95 FMI 1"],"fuel_consumption_increase_pct":15}',
   true,
-  '00000000-0000-0000-0000-000000000001'
+  '98c93085-9e1a-4a6e-be04-6451b002367b'
 ),
 
 -- Second resolved
 (
   'TKT-DEMO-007', 'WF-DEMO-007', 'RESOLVED', 'high',
   'Complete engine shutdown on X15 Efficiency Series. Fault log shows multiple SPN 191 FMI 14 (transmission shaft speed) events preceding shutdown.',
-  'Columbus Plant – Bay 3, Unit #C-055',
+  'Columbus Plant â€“ Bay 3, Unit #C-055',
   'Sam Chen', 'Morgan Clarke',
   '{"fault_codes":["SPN 191 FMI 14","SPN 970 FMI 9"],"last_shutdown_rpm":0,"engine_hours":8450}',
   false,
-  '00000000-0000-0000-0000-000000000002'
+  'e083ed4c-1003-4a41-8689-34d58cec793d'
 ),
 
 -- Second pending approval
 (
   'TKT-DEMO-008', 'WF-DEMO-008', 'PENDING_APPROVAL', 'high',
   'EGR valve stuck open causing excessive smoke and loss of power. Black smoke under load, EGR differential pressure sensor reading anomalous values.',
-  'Seymour Plant – Bay 9, Unit #S-047',
+  'Seymour Plant â€“ Bay 9, Unit #S-047',
   'Sam Chen', 'Morgan Clarke',
   '{"fault_codes":["SPN 27 FMI 9","SPN 2791 FMI 3"],"egr_differential_kpa":12,"smoke_color":"black"}',
   false,
-  '00000000-0000-0000-0000-000000000002'
+  'e083ed4c-1003-4a41-8689-34d58cec793d'
 )
 
 ON CONFLICT (ticket_id) DO NOTHING;
 
 
--- ── Decision Logs ─────────────────────────────────────────────────────────────
+-- â”€â”€ Decision Logs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 INSERT INTO public.decision_logs (
   workflow_id, ticket_id, agent_name, agent_version,
@@ -155,7 +155,7 @@ INSERT INTO public.decision_logs (
 (
   'WF-DEMO-002', 'TKT-DEMO-002', 'TriageAgent', '1.0.0',
   '{"issue_text":"Coolant leak at cylinder head gasket","fault_codes":["SPN 110 FMI 0","SPN 111 FMI 1"]}',
-  '{"triage":{"suspected_root_causes":["Failed head gasket","Cracked cylinder head","Loose head bolts"],"risk_level":"high","recommended_next_steps":["Perform combustion leak test on cooling system","Pressure test cooling system","Inspect cylinder head surface flatness"],"confidence":0.73,"safety_notes":["Engine must remain shut down — coolant in combustion chamber risk","Wear PPE when inspecting hot coolant system"]},"escalation":{"escalation_required":true,"reason_codes":["LOW_CONFIDENCE","HIGH_RISK_REPAIR","COMPONENT_COST_THRESHOLD"],"required_role":"supervisor","approval_required_for_actions":["cylinder_head_removal","major_gasket_replacement"]}}',
+  '{"triage":{"suspected_root_causes":["Failed head gasket","Cracked cylinder head","Loose head bolts"],"risk_level":"high","recommended_next_steps":["Perform combustion leak test on cooling system","Pressure test cooling system","Inspect cylinder head surface flatness"],"confidence":0.73,"safety_notes":["Engine must remain shut down â€” coolant in combustion chamber risk","Wear PPE when inspecting hot coolant system"]},"escalation":{"escalation_required":true,"reason_codes":["LOW_CONFIDENCE","HIGH_RISK_REPAIR","COMPONENT_COST_THRESHOLD"],"required_role":"supervisor","approval_required_for_actions":["cylinder_head_removal","major_gasket_replacement"]}}',
   0.73, true, 'pending_approval'
 ),
 
@@ -178,7 +178,7 @@ INSERT INTO public.decision_logs (
 ON CONFLICT DO NOTHING;
 
 
--- ── Approval Records ──────────────────────────────────────────────────────────
+-- â”€â”€ Approval Records â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 INSERT INTO public.approval_records (
   decision_log_id, ticket_id,
@@ -188,7 +188,7 @@ INSERT INTO public.approval_records (
 SELECT
   dl.id,
   'TKT-DEMO-001',
-  '00000000-0000-0000-0000-000000000010',
+  '2576ab02-56bd-4c30-8c15-8395eb5a175e',
   'Morgan Clarke',
   'approved',
   'Oil pressure issue confirmed as sensor fault after lab analysis. Cleared for return to service after sensor swap.'
@@ -204,7 +204,7 @@ INSERT INTO public.approval_records (
 SELECT
   dl.id,
   'TKT-DEMO-007',
-  '00000000-0000-0000-0000-000000000010',
+  '2576ab02-56bd-4c30-8c15-8395eb5a175e',
   'Morgan Clarke',
   'approved',
   'CAN bus fault confirmed. ECM reprogrammed. Unit cleared for operations.'
@@ -213,7 +213,7 @@ WHERE dl.ticket_id = 'TKT-DEMO-007' AND dl.agent_name = 'TriageAgent'
 ON CONFLICT DO NOTHING;
 
 
--- ── Workflow Events ───────────────────────────────────────────────────────────
+-- â”€â”€ Workflow Events â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 INSERT INTO public.workflow_events (
   workflow_id, ticket_id, event_type, agent_name, stage,
@@ -246,3 +246,4 @@ INSERT INTO public.workflow_events (
 ON CONFLICT DO NOTHING;
 
 COMMIT;
+

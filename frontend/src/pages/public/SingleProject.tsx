@@ -14,7 +14,7 @@ interface Project {
   year: string
   category: string
   description: string
-  gradient: string
+  image: string
   client: string
   service: string
   location: string
@@ -31,17 +31,17 @@ const PROJECTS: Project[] = [
     category: 'Artificial Intelligence',
     description:
       'Multi-agent AI system for automated root cause analysis and risk assessment',
-    gradient: 'from-red-900 to-neutral-900',
+    image: '/images/project-ai.jpg',
     client: 'Cummins Inc.',
     service: 'AI/ML Engineering',
     location: 'Columbus, Indiana',
     brief:
-      'Field service operations demanded faster, more accurate fault diagnosis across a fleet of hundreds of thousands of engines. The AI Triage Engine employs a multi-agent architecture — combining retrieval-augmented generation with real-time telematics — to deliver root-cause analysis in seconds rather than hours.',
+      'Field service operations demanded faster, more accurate fault diagnosis across a fleet of hundreds of thousands of engines. The AI Triage Engine employs a multi-agent architecture \u2014 combining retrieval-augmented generation with real-time telematics \u2014 to deliver root-cause analysis in seconds rather than hours.',
     phases: [
       {
         title: 'Research & Discovery',
         description:
-          'Audited 50 000+ historical service tickets and fault-code patterns to establish baseline accuracy targets and identify high-impact failure modes.',
+          'Audited 50,000+ historical service tickets and fault-code patterns to establish baseline accuracy targets and identify high-impact failure modes.',
       },
       {
         title: 'Architecture & Development',
@@ -59,17 +59,17 @@ const PROJECTS: Project[] = [
   },
   {
     slug: 'connected-diagnostics',
-    title: 'Connected Solutions® Platform',
+    title: 'Connected Solutions\u00ae Platform',
     year: '2024',
     category: 'IoT & Telematics',
     description:
       '1M+ connected engines with remote diagnostics and OTA programming',
-    gradient: 'from-blue-900 to-neutral-900',
+    image: '/images/project-iot.jpg',
     client: 'Cummins Inc.',
     service: 'IoT Platform',
     location: 'Columbus, Indiana',
     brief:
-      'With over a million engines in the field, Cummins needed a scalable telematics backbone that could ingest high-frequency sensor data, trigger proactive alerts, and deliver over-the-air calibration updates — all without impacting uptime.',
+      'With over a million engines in the field, Cummins needed a scalable telematics backbone that could ingest high-frequency sensor data, trigger proactive alerts, and deliver over-the-air calibration updates \u2014 all without impacting uptime.',
     phases: [
       {
         title: 'Research & Discovery',
@@ -88,7 +88,7 @@ const PROJECTS: Project[] = [
       },
     ],
     solution:
-      'The platform combines lightweight edge agents on each ECM with a centralized analytics hub, enabling remote diagnostics, predictive fault alerting, and secure OTA programming — reducing unplanned downtime by 25% across connected fleets.',
+      'The platform combines lightweight edge agents on each ECM with a centralized analytics hub, enabling remote diagnostics, predictive fault alerting, and secure OTA programming \u2014 reducing unplanned downtime by 25% across connected fleets.',
   },
   {
     slug: 'field-service',
@@ -96,7 +96,7 @@ const PROJECTS: Project[] = [
     year: '2025',
     category: 'Mobile Application',
     description: 'Offline-first progressive web app for field technicians',
-    gradient: 'from-emerald-900 to-neutral-900',
+    image: '/images/project-mobile.jpg',
     client: 'Cummins Inc.',
     service: 'Mobile Development',
     location: 'Columbus, Indiana',
@@ -120,7 +120,7 @@ const PROJECTS: Project[] = [
       },
     ],
     solution:
-      'A React-based PWA with Workbox service workers stores tickets, manuals, and triage outputs locally. Optimistic UI updates keep the experience snappy, while a deterministic merge strategy resolves conflicts during reconnection — eliminating the "lost work" frustration technicians previously faced.',
+      'A React-based PWA with Workbox service workers stores tickets, manuals, and triage outputs locally. Optimistic UI updates keep the experience snappy, while a deterministic merge strategy resolves conflicts during reconnection \u2014 eliminating the "lost work" frustration technicians previously faced.',
   },
   {
     slug: 'predictive-maintenance',
@@ -128,7 +128,7 @@ const PROJECTS: Project[] = [
     year: '2024',
     category: 'Machine Learning',
     description: 'Predict component failures up to 90 days in advance',
-    gradient: 'from-amber-900 to-neutral-900',
+    image: '/images/project-predictive.jpg',
     client: 'Cummins Inc.',
     service: 'Data Science',
     location: 'Columbus, Indiana',
@@ -160,12 +160,12 @@ const PROJECTS: Project[] = [
     year: '2024',
     category: 'Engine Technology',
     description: 'Next-generation 15-liter diesel engine platform',
-    gradient: 'from-purple-900 to-neutral-900',
+    image: '/images/hero-engine.jpg',
     client: 'Cummins Inc.',
     service: 'Mechanical Engineering',
     location: 'Columbus, Indiana',
     brief:
-      'The X15 Efficiency Series redefines heavy-duty diesel performance with up to 7% fuel savings over the previous generation — achieved through advanced combustion modeling, integrated turbo-compounding, and a fully digital engine-management architecture.',
+      'The X15 Efficiency Series redefines heavy-duty diesel performance with up to 7% fuel savings over the previous generation \u2014 achieved through advanced combustion modeling, integrated turbo-compounding, and a fully digital engine-management architecture.',
     phases: [
       {
         title: 'Research & Discovery',
@@ -188,16 +188,16 @@ const PROJECTS: Project[] = [
   },
   {
     slug: 'guidanz',
-    title: 'Guidanz® Fast Track Repair',
+    title: 'Guidanz\u00ae Fast Track Repair',
     year: '2023',
     category: 'Service Tools',
     description: 'Accelerated diagnostics for minimized truck downtime',
-    gradient: 'from-cyan-900 to-neutral-900',
+    image: '/images/technician-work.jpg',
     client: 'Cummins Inc.',
     service: 'Service Tools',
     location: 'Columbus, Indiana',
     brief:
-      'Guidanz® Fast Track Repair provides step-by-step guided diagnostics to service technicians, dramatically reducing the expertise barrier and cutting average repair time by half for the most common fault codes.',
+      'Guidanz\u00ae Fast Track Repair provides step-by-step guided diagnostics to service technicians, dramatically reducing the expertise barrier and cutting average repair time by half for the most common fault codes.',
     phases: [
       {
         title: 'Research & Discovery',
@@ -216,7 +216,7 @@ const PROJECTS: Project[] = [
       },
     ],
     solution:
-      'A browser-based guided-repair tool walks technicians through fault isolation using adaptive decision trees. Each step includes rich media, wiring overlays, and parts-ordering links — cutting first-visit fix rates by 48% and reducing average repair time from 4.2 hours to 2.1 hours.',
+      'A browser-based guided-repair tool walks technicians through fault isolation using adaptive decision trees. Each step includes rich media, wiring overlays, and parts-ordering links \u2014 cutting first-visit fix rates by 48% and reducing average repair time from 4.2 hours to 2.1 hours.',
   },
 ]
 
@@ -279,14 +279,15 @@ export default function SingleProject() {
         </div>
       </section>
 
-      {/* ── Hero gradient banner ── */}
+      {/* ── Hero Image Banner ── */}
       <Reveal>
-        <div
-          className={cn(
-            'mx-6 aspect-[21/9] max-w-6xl rounded-2xl bg-gradient-to-br lg:mx-auto',
-            project.gradient,
-          )}
-        />
+        <div className="mx-6 max-w-6xl overflow-hidden rounded-2xl lg:mx-auto">
+          <img
+            src={project.image}
+            alt={project.title}
+            className="aspect-[21/9] w-full object-cover"
+          />
+        </div>
       </Reveal>
 
       {/* ── Meta Row ── */}
@@ -310,7 +311,6 @@ export default function SingleProject() {
         </div>
       </section>
 
-      {/* ── Divider ── */}
       <div className="mx-auto max-w-5xl border-t border-white/5" />
 
       {/* ── Project Brief ── */}
@@ -332,7 +332,7 @@ export default function SingleProject() {
         <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-3">
           {project.phases.map((phase, i) => (
             <Reveal key={phase.title} delay={i * 0.1}>
-              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-6">
+              <div className="rounded-xl border border-white/5 bg-white/[0.02] p-6 transition-all hover:bg-white/[0.05] hover:border-white/10">
                 <span className="text-xs font-medium uppercase tracking-widest text-neutral-500">
                   Phase {i + 1}
                 </span>
@@ -346,7 +346,6 @@ export default function SingleProject() {
         </div>
       </section>
 
-      {/* ── Divider ── */}
       <div className="mx-auto max-w-5xl border-t border-white/5" />
 
       {/* ── Solution ── */}
@@ -363,7 +362,7 @@ export default function SingleProject() {
         </div>
       </section>
 
-      {/* ── Related Projects ── */}
+      {/* ── Related Projects with Images ── */}
       <section className="px-6 pb-32 lg:px-12">
         <div className="mx-auto max-w-5xl">
           <Reveal>
@@ -377,12 +376,15 @@ export default function SingleProject() {
                   to={`/projects/${p.slug}`}
                   className="group relative block overflow-hidden rounded-xl"
                 >
-                  <div
-                    className={cn(
-                      'aspect-[4/3] w-full bg-gradient-to-br transition-transform duration-500 group-hover:scale-[1.02]',
-                      p.gradient,
-                    )}
-                  />
+                  <div className="aspect-[4/3] w-full overflow-hidden">
+                    <img
+                      src={p.image}
+                      alt={p.title}
+                      className={cn(
+                        'h-full w-full object-cover transition-transform duration-700 group-hover:scale-110',
+                      )}
+                    />
+                  </div>
                   <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-black/30 to-transparent p-5">
                     <span className="mb-1.5 inline-block w-fit rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
                       {p.year}
@@ -391,7 +393,7 @@ export default function SingleProject() {
                     <p className="mt-0.5 text-xs text-neutral-300">
                       {p.category}
                     </p>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-white opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-1">
                       View Project <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>

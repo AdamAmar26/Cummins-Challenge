@@ -1,12 +1,21 @@
-import { Mail, Phone, MapPin, Clock } from 'lucide-react'
+import { Mail, Phone, MapPin, Clock, ArrowRight } from 'lucide-react'
 import { Reveal } from '@/components/public/Reveal'
+import { cn } from '@/lib/utils'
 
 export default function Contact() {
   return (
     <main className="bg-neutral-950 text-white">
-      {/* ── Hero ── */}
-      <section className="pt-32 pb-20 px-6 lg:px-12">
-        <div className="mx-auto max-w-5xl text-center">
+      {/* ── Hero with Background ── */}
+      <section className="relative pt-32 pb-20 px-6 lg:px-12 overflow-hidden">
+        <div className="absolute inset-0">
+          <img
+            src="/images/office-modern.jpg"
+            alt="Modern office environment"
+            className="h-full w-full object-cover opacity-30"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/80 to-neutral-950" />
+        </div>
+        <div className="relative mx-auto max-w-5xl text-center">
           <Reveal>
             <span className="inline-block rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs uppercase tracking-widest text-neutral-400">
               Contact Us
@@ -35,7 +44,9 @@ export default function Contact() {
           <Reveal>
             <div className="space-y-10">
               <div className="flex items-start gap-4">
-                <MapPin className="mt-1 h-5 w-5 shrink-0 text-neutral-500" />
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/5">
+                  <MapPin className="h-5 w-5 text-cummins-red" />
+                </div>
                 <div>
                   <h3 className="text-sm font-semibold uppercase tracking-widest text-neutral-300">
                     Address
@@ -49,7 +60,9 @@ export default function Contact() {
               </div>
 
               <div className="flex items-start gap-4">
-                <Clock className="mt-1 h-5 w-5 shrink-0 text-neutral-500" />
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/5">
+                  <Clock className="h-5 w-5 text-cummins-red" />
+                </div>
                 <div>
                   <h3 className="text-sm font-semibold uppercase tracking-widest text-neutral-300">
                     Opening Hours
@@ -57,15 +70,15 @@ export default function Contact() {
                   <p className="mt-2 text-neutral-400">
                     Monday – Friday: 8:00 AM – 5:00 PM EST
                     <br />
-                    Saturday: Closed
-                    <br />
-                    Sunday: Closed
+                    Saturday &amp; Sunday: Closed
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-4">
-                <Mail className="mt-1 h-5 w-5 shrink-0 text-neutral-500" />
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/5">
+                  <Mail className="h-5 w-5 text-cummins-red" />
+                </div>
                 <div>
                   <h3 className="text-sm font-semibold uppercase tracking-widest text-neutral-300">
                     Email
@@ -75,7 +88,9 @@ export default function Contact() {
               </div>
 
               <div className="flex items-start gap-4">
-                <Phone className="mt-1 h-5 w-5 shrink-0 text-neutral-500" />
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-white/5">
+                  <Phone className="h-5 w-5 text-cummins-red" />
+                </div>
                 <div>
                   <h3 className="text-sm font-semibold uppercase tracking-widest text-neutral-300">
                     Phone
@@ -90,7 +105,7 @@ export default function Contact() {
           <Reveal delay={0.15}>
             <form
               onSubmit={(e) => e.preventDefault()}
-              className="space-y-6 rounded-2xl border border-white/5 bg-white/[0.02] p-8"
+              className="space-y-6 rounded-2xl border border-white/5 bg-white/[0.02] p-8 backdrop-blur-sm"
             >
               <div>
                 <label
@@ -103,7 +118,11 @@ export default function Contact() {
                   id="name"
                   type="text"
                   placeholder="Your full name"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-neutral-500 outline-none transition focus:border-white/20 focus:ring-1 focus:ring-white/20"
+                  className={cn(
+                    'w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white',
+                    'placeholder-neutral-500 outline-none transition',
+                    'focus:border-cummins-red/50 focus:ring-1 focus:ring-cummins-red/50',
+                  )}
                 />
               </div>
 
@@ -118,7 +137,30 @@ export default function Contact() {
                   id="email"
                   type="email"
                   placeholder="you@company.com"
-                  className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-neutral-500 outline-none transition focus:border-white/20 focus:ring-1 focus:ring-white/20"
+                  className={cn(
+                    'w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white',
+                    'placeholder-neutral-500 outline-none transition',
+                    'focus:border-cummins-red/50 focus:ring-1 focus:ring-cummins-red/50',
+                  )}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="subject"
+                  className="mb-2 block text-xs font-medium uppercase tracking-widest text-neutral-400"
+                >
+                  Subject
+                </label>
+                <input
+                  id="subject"
+                  type="text"
+                  placeholder="How can we help?"
+                  className={cn(
+                    'w-full rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white',
+                    'placeholder-neutral-500 outline-none transition',
+                    'focus:border-cummins-red/50 focus:ring-1 focus:ring-cummins-red/50',
+                  )}
                 />
               </div>
 
@@ -132,33 +174,60 @@ export default function Contact() {
                 <textarea
                   id="message"
                   rows={5}
-                  placeholder="How can we help?"
-                  className="w-full resize-none rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-neutral-500 outline-none transition focus:border-white/20 focus:ring-1 focus:ring-white/20"
+                  placeholder="Tell us about your project or question..."
+                  className={cn(
+                    'w-full resize-none rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-sm text-white',
+                    'placeholder-neutral-500 outline-none transition',
+                    'focus:border-cummins-red/50 focus:ring-1 focus:ring-cummins-red/50',
+                  )}
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full rounded-lg bg-white px-6 py-3 text-sm font-medium text-neutral-900 transition hover:bg-neutral-200"
+                className={cn(
+                  'w-full rounded-lg px-6 py-3 text-sm font-semibold transition-all',
+                  'bg-cummins-red text-white hover:bg-red-700',
+                  'hover:shadow-lg hover:shadow-red-900/25',
+                  'inline-flex items-center justify-center gap-2',
+                )}
               >
                 Send Message
+                <ArrowRight className="h-4 w-4" />
               </button>
             </form>
           </Reveal>
         </div>
       </section>
 
-      {/* ── Map Placeholder ── */}
+      {/* ── Map / HQ Section ── */}
       <Reveal>
-        <section className="mx-6 mb-24 flex items-center justify-center rounded-2xl bg-gradient-to-br from-neutral-800 to-neutral-900 py-32 lg:mx-12">
-          <div className="text-center">
-            <MapPin className="mx-auto mb-4 h-8 w-8 text-neutral-500" />
-            <p className="text-lg font-semibold text-neutral-300">
-              Cummins Global Headquarters
-            </p>
-            <p className="mt-1 text-sm text-neutral-500">
-              Columbus, Indiana
-            </p>
+        <section className="mx-6 mb-24 overflow-hidden rounded-2xl lg:mx-12">
+          <div className="relative">
+            <img
+              src="/images/corporate-building.jpg"
+              alt="Cummins Global Headquarters, Columbus, Indiana"
+              className="w-full h-[400px] object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex items-end">
+              <div className="p-8 lg:p-12">
+                <div className="flex items-center gap-3 mb-3">
+                  <MapPin className="h-5 w-5 text-cummins-red" />
+                  <span className="text-sm font-semibold uppercase tracking-widest text-white/70">
+                    Headquarters
+                  </span>
+                </div>
+                <p className="text-2xl font-bold text-white">
+                  Cummins Global Headquarters
+                </p>
+                <p className="mt-2 text-neutral-300">
+                  500 Jackson Street, Columbus, Indiana 47201
+                </p>
+                <p className="mt-1 text-sm text-neutral-400">
+                  Designed by Kevin Roche &mdash; Est. 1983 &mdash; Renovated 2024 by HOK
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </Reveal>
