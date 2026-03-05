@@ -1,61 +1,26 @@
 # ============================================================
-# START_BACKEND.ps1 — Start the Xtern-Cummins local backend
-#
-# Usage:  .\START_BACKEND.ps1   (from project root in any terminal)
-#
-# Starts FastAPI at http://localhost:8000
-# The Vercel frontend will automatically connect to it.
+# START_BACKEND.ps1
+# Run from project root: .\START_BACKEND.ps1
+# Opens a new terminal window with the backend running.
 # ============================================================
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$agentsDir = Join-Path $projectRoot "xtern-agents"
+$agentsDir   = Join-Path $projectRoot "xtern-agents"
+$pythonExe   = "C:\Users\Mian.Abdullah\AppData\Local\Python\pythoncore-3.11-64\python.exe"
 
-Write-Host ""
-Write-Host "============================================" -ForegroundColor Cyan
-Write-Host "  Xtern-Cummins — Local Backend Launcher" -ForegroundColor Cyan
-Write-Host "============================================" -ForegroundColor Cyan
-Write-Host ""
-
-Set-Location $agentsDir
-
-# Find Python — try system python first (has all packages installed)
-$pythonCandidates = @(
-    "C:\Users\Mian.Abdullah\AppData\Local\Python\pythoncore-3.11-64\python.exe",
-    "python",
-    "python3",
-    "py"
-)
-
-$pythonExe = $null
-foreach ($candidate in $pythonCandidates) {
-    try {
-        $result = & $candidate --version 2>&1
-        if ($LASTEXITCODE -eq 0) {
-            $pythonExe = $candidate
-            Write-Host "[OK] Python: $result ($candidate)" -ForegroundColor Green
-            break
-        }
-    } catch {}
+if (-not (Test-Path $pythonExe)) {
+    $pythonExe = (Get-Command python -ErrorAction SilentlyContinue).Source
 }
 
 if (-not $pythonExe) {
-    Write-Host "[ERROR] Python not found. Install Python 3.11+ and run:" -ForegroundColor Red
-    Write-Host "        pip install -r requirements.txt" -ForegroundColor Gray
-    Read-Host "Press Enter to exit"
+    Write-Host "Python not found!" -ForegroundColor Red
     exit 1
 }
 
-Write-Host ""
-Write-Host "[INFO] Backend URL  : http://localhost:8000" -ForegroundColor White
-Write-Host "[INFO] Supabase DB  : iferxttshbljsxrkedpk.supabase.co" -ForegroundColor White
-Write-Host "[INFO] Fallback mode: DEMO_FALLBACK_MODE=true (no Ollama needed)" -ForegroundColor White
-Write-Host ""
-Write-Host "Starting... Press Ctrl+C to stop." -ForegroundColor Yellow
-Write-Host ""
+$cmd = "Write-Host 'Starting Xtern-Cummins Backend...' -ForegroundColor Cyan; " +
+       "Set-Location '$agentsDir'; " +
+       "& '$pythonExe' -m uvicorn app.main:app --app-dir '$agentsDir' --host 0.0.0.0 --port 8000; " +
+       "Read-Host 'Press Enter to close'"
 
-# Start the server
-& $pythonExe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
-Write-Host ""
-Write-Host "Backend stopped." -ForegroundColor Yellow
-Read-Host "Press Enter to close"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", $cmd
+Write-Host "Backend launched in new window at http://localhost:8000" -ForegroundColor Green
