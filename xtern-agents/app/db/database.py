@@ -1,26 +1,37 @@
 import os
+import urllib.parse
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# ─── Database URL ─────────────────────────────────────────────────────────────
-# Supabase PostgreSQL (preferred) — set DATABASE_URL to the Supabase
-# "Transaction mode" connection string from the Supabase dashboard.
-# Falls back to SQLite for local dev without a Supabase project.
+# ─── Database URL ────────────────────────────────────────────────────────────
+# Priority 1: Individual components (DB_HOST, DB_USER, DB_PASSWORD, DB_PORT, DB_NAME)
+#   Use these on Render — the password may contain special chars (@, ;, /)
+#   that break URL parsing when embedded in DATABASE_URL directly.
+#   This code URL-encodes the password safely in Python.
 #
-# Supabase format:
-#   postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres
-# Direct Postgres (IPv4):
-#   postgresql+psycopg2://postgres:[password]@db.[ref].supabase.co:5432/postgres
-DATABASE_URL = os.getenv("DATABASE_URL", "")
+# Priority 2: DATABASE_URL — full connection string (local dev / simple passwords)
+#
+# Priority 3: SQLite fallback (local dev, no Supabase project)
+
+_db_host     = os.getenv("DB_HOST", "")
+_db_user     = os.getenv("DB_USER", "")
+_db_password = os.getenv("DB_PASSWORD", "")
+_db_port     = os.getenv("DB_PORT", "6543")
+_db_name     = os.getenv("DB_NAME", "postgres")
+
+if _db_host and _db_user and _db_password:
+    _encoded_pw  = urllib.parse.quote(_db_password, safe="")
+    DATABASE_URL = f"postgresql://{_db_user}:{_encoded_pw}@{_db_host}:{_db_port}/{_db_name}"
+else:
+    DATABASE_URL = os.getenv("DATABASE_URL", "")
 
 if DATABASE_URL:
-    # asyncpg / psycopg2 require no SQLite connect_args
     engine = create_engine(
         DATABASE_URL,
-        pool_pre_ping=True,     # validate connections before use
+        pool_pre_ping=True,
         pool_size=5,
         max_overflow=10,
     )
