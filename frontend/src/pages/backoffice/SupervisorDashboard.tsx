@@ -76,12 +76,14 @@ export default function SupervisorDashboard() {
   const [agentPerf, setAgentPerf] = useState<AgentPerformanceResponse | null>(null)
   const [sla, setSla] = useState<ApprovalSlaResponse | null>(null)
   const [loading, setLoading] = useState(true)
+  const [backendWaking, setBackendWaking] = useState(false)
   const [liveAlerts, setLiveAlerts] = useState<WsEscalationMsg[]>([])
   const [liveEventCount, setLiveEventCount] = useState(0)
   const [notificationCount, setNotificationCount] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true)
+    const wakingTimer = setTimeout(() => setBackendWaking(true), 5000)
     await Promise.allSettled([
       fetchKPIs().then(setKpis).catch(() => null),
       fetchPendingApprovals().then(setPending).catch(() => null),
@@ -91,6 +93,8 @@ export default function SupervisorDashboard() {
       fetchAgentPerformance().then(setAgentPerf).catch(() => null),
       fetchApprovalSla().then(setSla).catch(() => null),
     ])
+    clearTimeout(wakingTimer)
+    setBackendWaking(false)
     setLoading(false)
   }, [])
 
@@ -141,6 +145,14 @@ export default function SupervisorDashboard() {
       />
 
       <PageContainer hasBottomNav className="space-y-5 animate-content-reveal">
+        {backendWaking && (
+          <Alert className="border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
+            <AlertDescription className="flex items-center gap-2 text-sm">
+              <RefreshCw className="h-4 w-4 animate-spin shrink-0" />
+              Backend is waking up (free tier) — data will load in a few seconds. Please wait…
+            </AlertDescription>
+          </Alert>
+        )}
         {/* Greeting + Refresh */}
         <div className="flex items-center justify-between">
           <div>

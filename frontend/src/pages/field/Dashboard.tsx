@@ -74,6 +74,7 @@ export default function FieldDashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [offlineOnly, setOfflineOnly] = useState(false)
+  const [backendWaking, setBackendWaking] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
@@ -95,8 +96,11 @@ export default function FieldDashboard() {
       return
     }
     setOfflineOnly(false)
+    const wakingTimer = setTimeout(() => setBackendWaking(true), 5000)
     try {
       const serverTickets = await fetchTickets({ limit: 100 })
+      clearTimeout(wakingTimer)
+      setBackendWaking(false)
       const serverIds = new Set(serverTickets.map(t => t.ticket_id))
       const local = await db.tickets.toArray()
       const unsynced: ServiceTicket[] = local.filter(lt => !serverIds.has(lt.ticket_id)).map(lt => ({
@@ -124,7 +128,7 @@ export default function FieldDashboard() {
         setError('Server unavailable — showing locally saved tickets')
         setOfflineOnly(true)
       } catch { setError('Could not load tickets') }
-    } finally { setLoading(false) }
+    } finally { setLoading(false); setBackendWaking(false) }
   }, [isOnline])
 
   useEffect(() => { load() }, [load])
@@ -180,6 +184,14 @@ export default function FieldDashboard() {
       />
 
       <PageContainer className="space-y-5 animate-content-reveal">
+        {backendWaking && (
+          <Alert className="border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
+            <AlertDescription className="flex items-center gap-2 text-sm">
+              <RefreshCw className="h-4 w-4 animate-spin shrink-0" />
+              Backend is waking up (free tier) — data will load in a few seconds. Please wait…
+            </AlertDescription>
+          </Alert>
+        )}
         {offlineOnly && (
           <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
             <AlertDescription className="text-sm">

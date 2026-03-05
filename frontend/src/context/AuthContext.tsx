@@ -38,13 +38,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Subscribe to Supabase auth state changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
-        // Fetch profile to get name and role
+        // Fetch profile with a 8-second timeout so the app never gets stuck
+        // if the Supabase REST API is slow to respond.
         try {
-          const { data: profile } = await supabase
+          const profilePromise = supabase
             .from('profiles')
             .select('id, full_name, role')
             .eq('id', session.user.id)
             .single<SupabaseProfile>()
+
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('profile fetch timeout')), 8000)
+          )
+
+          const { data: profile } = await Promise.race([profilePromise, timeoutPromise])
 
           if (profile) {
             const authUser: User = {
@@ -56,11 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem('cummins_user', JSON.stringify(authUser))
           }
         } catch {
-          // Profile not yet created (race condition on signup) — use email as fallback
+          // Profile not yet created (race condition on signup) or timeout — use email as fallback
+          const meta = session.user.user_metadata
           const fallback: User = {
             id: session.user.id,
-            name: session.user.email ?? 'User',
-            role: 'tech',
+            name: (meta?.full_name as string) ?? session.user.email ?? 'User',
+            role: ((meta?.role as string) === 'supervisor' ? 'supervisor' : 'tech') as UserRole,
           }
           setUser(fallback)
         }
