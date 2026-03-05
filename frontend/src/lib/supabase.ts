@@ -17,7 +17,7 @@ export const supabase = createClient(
 
 export type SupabaseProfile = {
   id: string
-  name: string
+  full_name: string
   role: 'tech' | 'supervisor' | 'admin'
   created_at: string
 }

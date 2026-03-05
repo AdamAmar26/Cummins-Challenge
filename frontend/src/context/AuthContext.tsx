@@ -42,14 +42,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data: profile } = await supabase
             .from('profiles')
-            .select('id, name, role')
+            .select('id, full_name, role')
             .eq('id', session.user.id)
             .single<SupabaseProfile>()
 
           if (profile) {
             const authUser: User = {
               id: profile.id,
-              name: profile.name,
+              name: profile.full_name,
               role: profile.role as UserRole,
             }
             setUser(authUser)
@@ -105,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email,
       password,
       options: {
-        data: { name, role },
+        data: { full_name: name, name, role },
       },
     })
     return { error: error?.message ?? null }
