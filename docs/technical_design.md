@@ -35,10 +35,12 @@
 │  └────────────┘ └───────────┘ └──────────┘ │
 │                                             │
 │  ┌────────────────────┐ ┌────────────────┐ │
-│  │ SQLite             │ │ WebSocket      │ │
-│  │ decision_logs      │ │ /ws/{clientId} │ │
-│  │ service_tickets    │ │ role=tech|sup  │ │
-│  │ approval_records   │ └────────────────┘ │
+│  │ SQLite or Postgres │ │ WebSocket      │ │
+│  │ (DATABASE_URL)     │ │ /ws/{clientId} │ │
+│  │ decision_logs,     │ │ role=tech|sup  │ │
+│  │ service_tickets,   │ │ Optional:      │ │
+│  │ approval_records,  │ │ Supabase JWT   │ │
+│  │ workflow_events    │ └────────────────┘ │
 │  └────────────────────┘                    │
 │                                             │
 │  Ollama (local) → Mistral 7B               │
@@ -163,6 +165,7 @@ notes, created_at
 
 | Concern | Control |
 |---|---|
+| API authentication | Optional: when `REQUIRE_AUTH=true`, backend validates Bearer JWT from Supabase (HS256 via `SUPABASE_JWT_SECRET` or ES256/RS256 via JWKS at `SUPABASE_URL`). When `REQUIRE_AUTH=false` (default for demo), no auth is enforced. |
 | Encryption in transit | HTTPS / WSS required in production |
 | Encryption at rest | SQLCipher (AES-256) for production SQLite; plain SQLite for dev/demo |
 | Secrets management | Environment variables only; `.env` excluded from git via `.gitignore` |
@@ -193,7 +196,7 @@ Mistral 7B is the primary model. The Apache 2.0 license permits commercial use, 
 | Backend framework | FastAPI 0.133 |
 | Backend language | Python 3.11 |
 | ORM | SQLAlchemy 2.0 |
-| Database | SQLite 3 |
+| Database | SQLite 3 or PostgreSQL (when `DATABASE_URL` set) |
 | Schema validation | Pydantic 2 |
 | WebSocket | FastAPI native + websockets library |
 | Frontend framework | React 18 + Vite |

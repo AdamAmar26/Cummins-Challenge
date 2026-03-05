@@ -25,7 +25,7 @@ Every AI agent action that could materially affect safety, warranty, or repair c
 
 ## 2. Audit Storage
 
-Every agent action produces an immutable `DecisionLog` entry in the SQLite database. The log schema captures:
+Every agent action produces an immutable `DecisionLog` entry in the application database (SQLite or PostgreSQL, depending on configuration). The log schema captures:
 
 ```
 id, timestamp, workflow_id, ticket_id, agent_name, agent_version,

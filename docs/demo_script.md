@@ -14,7 +14,7 @@
     -d '{"ticket_id":"WARM-001","workflow_id":"WARM","issue_text":"Test warm-up","evidence":{"fault_codes":["146"]},"location_context":"test"}'
   ```
   *First inference after model load takes 30–60 seconds. Subsequent inferences take 5–15 seconds. This warm-up ensures the demo runs at full speed.*
-- [ ] Backend running: `cd xtern-agents && uvicorn app.main:app --reload --port 8000`
+- [ ] Backend running: `cd xtern-agents && python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000` (for demo, keep `REQUIRE_AUTH=false` in `.env`)
 - [ ] Ollama running with Mistral: `ollama run mistral` (or verify with `ollama list`)
 - [ ] Frontend running: `cd frontend && npm run dev`
 - [ ] Two browser windows ready:
@@ -39,7 +39,7 @@
 **In Window A (Field Tech view):**
 
 1. Open `http://localhost:5173` → Login screen appears
-2. Enter name: **"J. Martinez"** → Role: **Field Tech** → Click Enter
+2. Sign in: **Demo mode** — enter name **"J. Martinez"**, Role **Field Tech**, then Enter. (If Supabase is configured, you can instead sign in with email/password.)
 3. Dashboard shows — point out: connectivity status indicator (green), active tickets count
 4. Click **"Report New Issue"**
 5. Fill in:

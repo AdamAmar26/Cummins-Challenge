@@ -34,7 +34,9 @@ The project was upgraded with a backend-first intelligence layer, lifecycle pari
 - **Parity + lifecycle fixes** - structured workflow outputs available after refresh, dynamic confidence behavior, and clearer `APPROVED -> IN_PROGRESS -> RESOLVED` flows.
 - **Field evidence capture upgrade** - expanded required evidence fields aligned with backend triage logic.
 
-See:
+For optional Supabase auth and production deployment (PostgreSQL, JWT, Render/Vercel), see `docs/WHAT_YOU_NEED.md` and `docs/deployment/deploy-guide.md`.
+
+See also:
 - `docs/upgrade_notes_2026_03_03.md` for full implementation details.
 - `docs/changelog.md` for chronological release history.
 
@@ -60,9 +62,9 @@ See:
 │       ├── TriageAgent     ──► Ollama (Mistral 7B)        │
 │       └── EscalationAgent (rule-based, no LLM)           │
 │                                                           │
-│  SQLite · SQLAlchemy 2.0                                  │
-│  decision_logs · service_tickets · approval_records       │
-│                                                           │
+│  SQLite or PostgreSQL (when DATABASE_URL set) · SQLAlchemy 2.0  │
+│  decision_logs · service_tickets · approval_records · workflow_events │
+│  Optional auth: Supabase JWT (REQUIRE_AUTH=true)                 │
 │  WebSocket /ws/{client_id}?role=tech|supervisor           │
 └────────────────────┬─────────────────────────────────────┘
                      │
@@ -120,7 +122,8 @@ See:
 
 **Backend**
 - FastAPI 0.133 (Python 3.11)
-- SQLAlchemy 2.0 + SQLite
+- SQLAlchemy 2.0 + SQLite (or PostgreSQL when `DATABASE_URL` is set)
+- Optional Supabase JWT auth (`REQUIRE_AUTH`, `SUPABASE_JWT_SECRET` / `SUPABASE_URL`)
 - Uvicorn ASGI server
 - Pydantic v2 (structured agent I/O validation)
 - Python-dotenv
@@ -165,9 +168,9 @@ cd xtern-agents
 # Install dependencies (no virtual env required, but recommended)
 pip install -r requirements.txt
 
-# Create environment file
+# Create environment file (root .env.example has Supabase, DB, and auth vars)
 cp ../.env.example .env
-# Edit .env if needed — defaults work for local Ollama
+# For local demo: keep REQUIRE_AUTH=false; SQLite used if DATABASE_URL is unset
 
 # Start the server (use --reload during development so route/code changes take effect)
 python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -180,13 +183,14 @@ Interactive API docs: **http://localhost:8000/docs**
 
 ```bash
 cd frontend
-npm install
+npm install --legacy-peer-deps   # use if peer dependency conflicts appear
 npm run dev
 ```
 
 Frontend: **http://localhost:5173**
 
-> The Vite dev server proxies all API and WebSocket traffic to the backend automatically — no CORS or IPv6 issues.
+> The Vite dev server proxies all API and WebSocket traffic to the backend automatically — no CORS or IPv6 issues.  
+> For demo, no Supabase env vars are required (name+role login). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` for full Supabase auth.
 
 ### 4. (Optional) Docker
 
@@ -202,7 +206,7 @@ docker exec -it cummins_ollama ollama pull mistral
 
 ## Demo Walkthrough — "Golden Path"
 
-1. Open **http://localhost:5173** → enter any name → select **Field Tech** → Enter
+1. Open **http://localhost:5173** → sign in (demo: enter any name + select **Field Tech**; or use email/password if Supabase is configured) → Enter
 2. Click **Report New Issue**
 3. Issue: *"Engine temperature gauge in red zone. Steam visible from under hood."*
 4. Location: *Remote construction site*
@@ -241,6 +245,7 @@ docker exec -it cummins_ollama ollama pull mistral
 │   │   │   ├── approval.py           # Pydantic: ApprovalRequest, TicketCreate, etc.
 │   │   │   └── ticket.py             # Pydantic: Ticket (agent input)
 │   │   ├── services/
+│   │   │   ├── auth.py               # Optional Supabase JWT verification (get_current_user)
 │   │   │   ├── ollama_client.py      # HTTP client for Ollama /api/generate
 │   │   │   ├── ws_manager.py         # WebSocket connection manager (role-based broadcast)
 │   │   │   ├── sync_service.py       # Offline reconciliation (last-write-wins)
