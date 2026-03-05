@@ -5,11 +5,11 @@ import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import './index.css'
 
+import { BACKEND_BASE_URL } from './lib/backendUrl'
+
 // Ping the local backend on app load to warm it up.
-// If not running, the useBackendStatus hook will show a banner.
-const backendUrl = import.meta.env.VITE_BACKEND_URL
-if (backendUrl) {
-  fetch(`${backendUrl}/health`, { signal: AbortSignal.timeout(5_000) }).catch(() => {})
+if (BACKEND_BASE_URL) {
+  fetch(`${BACKEND_BASE_URL}/health`, { signal: AbortSignal.timeout(5_000) }).catch(() => {})
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

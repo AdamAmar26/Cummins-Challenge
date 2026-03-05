@@ -16,10 +16,9 @@ import type {
   ApprovalSlaResponse,
 } from '../types'
 import { supabase } from '../lib/supabase'
+import { BACKEND_BASE_URL } from '../lib/backendUrl'
 
-// Backend URL: http://localhost:8000 for local dev, or a tunnel URL for remote.
-// Falls back to same-origin (dev proxy) when not set.
-const BASE_URL = import.meta.env.VITE_BACKEND_URL ?? import.meta.env.VITE_API_URL ?? ''
+const BASE_URL = BACKEND_BASE_URL
 
 export const api = axios.create({
   baseURL: BASE_URL,

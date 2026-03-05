@@ -3,6 +3,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { BACKEND_BASE_URL } from '../lib/backendUrl'
 
 interface Props {
   children: React.ReactNode
@@ -27,9 +28,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     try {
-      const base = import.meta.env.VITE_API_URL ?? ''
-      navigator.sendBeacon?.(
-        `${base}/frontend-errors`,
+      if (BACKEND_BASE_URL) navigator.sendBeacon?.(
+        `${BACKEND_BASE_URL}/frontend-errors`,
         JSON.stringify({
           message: error.message,
           stack: error.stack?.slice(0, 2000),

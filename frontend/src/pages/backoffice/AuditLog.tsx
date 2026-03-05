@@ -19,6 +19,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../hooks/useTheme'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
+import { BACKEND_BASE_URL } from '../../lib/backendUrl'
 import { LayoutDashboard, ListChecks, FileText, Activity } from 'lucide-react'
 
 const SUPERVISOR_NAV = [
@@ -81,7 +82,7 @@ export default function AuditLog() {
   }
 
   const exportCSV = () => {
-    const base = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+    const base = BACKEND_BASE_URL || 'http://localhost:8000'
     window.open(`${base}/logs/export`, '_blank')
   }
 

@@ -8,13 +8,12 @@
  */
 
 import type { WsMessage, UserRole } from '../types'
+import { BACKEND_WS_URL } from '../lib/backendUrl'
 
 type MessageHandler = (msg: WsMessage) => void
 type ConnectionHandler = (connected: boolean) => void
 
-const BASE_WS_URL = import.meta.env.VITE_API_URL
-  ? (import.meta.env.VITE_API_URL as string).replace(/^http/, 'ws')
-  : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`
+const BASE_WS_URL = BACKEND_WS_URL || `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`
 
 class WsClient {
   private socket: WebSocket | null = null
