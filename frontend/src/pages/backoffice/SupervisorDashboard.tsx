@@ -314,7 +314,7 @@ export default function SupervisorDashboard() {
                   aria-label={`Ticket ${t.ticket_id}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <span className="text-[10px] font-mono text-muted-foreground truncate">{t.ticket_id.slice(0, 8)}...</span>
+                    <span className="text-[10px] font-mono text-muted-foreground truncate">{t.ticket_id}</span>
                     <StatusBadge status={t.status} />
                   </div>
                   <p className="text-sm font-medium line-clamp-1 mb-2">{t.issue_text}</p>
@@ -423,4 +423,3 @@ export default function SupervisorDashboard() {
     </AppShell>
   )
 }
-

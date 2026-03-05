@@ -247,7 +247,7 @@ export default function FieldDashboard() {
           <CardContent className="space-y-4 relative z-10">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
-                { label: 'Active', value: activeTickets.length, colorClass: 'text-sky-300' },
+                { label: 'Active Tickets', value: activeTickets.length, colorClass: 'text-sky-300' },
                 { label: 'In Progress', value: inProgress.length, colorClass: 'text-emerald-300' },
                 { label: 'High Priority', value: highPriority, colorClass: 'text-rose-300' },
                 { label: 'Evidence Quality', value: `${evidencePct}%`, colorClass: 'text-amber-300' },
@@ -395,7 +395,7 @@ export default function FieldDashboard() {
                   aria-label={`View ticket ${ticket.ticket_id}: ${ticket.issue_text.slice(0, 60)}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-[10px] font-mono text-muted-foreground">{ticket.ticket_id.slice(0, 8)}...</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">{ticket.ticket_id}</span>
                     <StatusBadge status={ticket.status} />
                   </div>
                   <p className="text-sm font-medium line-clamp-2 mb-3">{ticket.issue_text}</p>
@@ -450,4 +450,3 @@ export default function FieldDashboard() {
     </AppShell>
   )
 }
-
