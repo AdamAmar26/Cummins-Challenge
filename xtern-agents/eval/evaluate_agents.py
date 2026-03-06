@@ -62,16 +62,123 @@ def extract_fault_codes(evidence: dict) -> list[str]:
     return []
 
 
+_SAFETY_KEYWORDS = [
+    "burn", "fire", "hot", "steam", "scalding", "stop engine", "shut down", "shutdown",
+    "explosive", "electrical shock", "high pressure", "do not restart", "injury",
+    "asphyxiation", "hazardous", "fuel injection wound",
+]
+
+_ACTIONABLE_STEP_KEYWORDS = [
+    "check", "inspect", "replace", "verify", "test", "measure", "drain", "clean",
+    "monitor", "repair", "flush", "remove", "install", "tighten",
+]
+
+
+def _evaluate_safety_coverage(
+    triage_out: Any,
+    expected_safety_notes: list[str],
+) -> dict[str, Any]:
+    """
+    Evaluate whether safety notes cover the expected safety content.
+    Returns a score 0.0–1.0.
+    """
+    actual_notes = " ".join(triage_out.safety_notes or []).lower()
+
+    # Check coverage of expected safety keywords
+    if not expected_safety_notes:
+        # Any safety note is a bonus if no expectation
+        has_notes = len(triage_out.safety_notes or []) > 0
+        return {
+            "has_safety_notes": has_notes,
+            "coverage_score": 1.0 if has_notes else 0.5,
+            "missing_safety_topics": [],
+        }
+
+    covered = 0
+    missing = []
+    for expected_note in expected_safety_notes:
+        # Check if key terms from expected note appear in actual notes
+        key_terms = [t.lower() for t in expected_note.split() if len(t) > 5][:4]
+        note_covered = any(term in actual_notes for term in key_terms)
+        if note_covered:
+            covered += 1
+        else:
+            missing.append(expected_note[:60])
+
+    coverage = round(covered / len(expected_safety_notes), 3) if expected_safety_notes else 1.0
+    return {
+        "has_safety_notes": len(triage_out.safety_notes or []) > 0,
+        "coverage_score": coverage,
+        "missing_safety_topics": missing,
+    }
+
+
+def _evaluate_root_cause_quality(
+    triage_out: Any,
+    expected_root_cause: str,
+) -> dict[str, Any]:
+    """
+    Evaluate whether suspected root causes are reasonable.
+    Returns a score 0.0–1.0 and whether expected cause is mentioned.
+    """
+    causes = " ".join(triage_out.suspected_root_causes or []).lower()
+
+    if not expected_root_cause:
+        # No ground truth — just check causes are non-trivial
+        has_causes = len(triage_out.suspected_root_causes or []) > 0
+        return {
+            "has_root_causes": has_causes,
+            "expected_mentioned": None,
+            "quality_score": 1.0 if has_causes else 0.0,
+        }
+
+    # Check if key terms from expected root cause appear in predicted causes
+    key_terms = [t.lower() for t in expected_root_cause.split() if len(t) > 5][:6]
+    matches = sum(1 for t in key_terms if t in causes)
+    quality = round(matches / max(len(key_terms), 1), 3)
+
+    return {
+        "has_root_causes": len(triage_out.suspected_root_causes or []) > 0,
+        "expected_mentioned": quality > 0.25,
+        "quality_score": quality,
+    }
+
+
+def _evaluate_step_quality(triage_out: Any) -> dict[str, Any]:
+    """Evaluate whether recommended steps are actionable."""
+    steps = triage_out.recommended_next_steps or []
+    if not steps:
+        return {"has_steps": False, "actionable_pct": 0.0, "step_count": 0}
+
+    actionable = sum(
+        1 for s in steps
+        if any(kw in s.lower() for kw in _ACTIONABLE_STEP_KEYWORDS)
+    )
+    return {
+        "has_steps": True,
+        "actionable_pct": round(actionable / len(steps), 3),
+        "step_count": len(steps),
+    }
+
+
 def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
-    """Run Knowledge + Triage agents for a single ticket."""
+    """Run Knowledge + Triage agents for a single ticket with multi-dimensional evaluation."""
     fault_codes = extract_fault_codes(ticket.get("evidence", {}))
-    knowledge_out = run_knowledge_agent(fault_codes)
+    knowledge_out = run_knowledge_agent(
+        fault_codes,
+        issue_text=ticket.get("issue_text", ""),
+    )
+
+    meta = ticket.get("_meta", {})
+    expected_risk = meta.get("expected_risk", "unknown")
+    expected_root_cause = meta.get("expected_root_cause", "")
+    expected_safety_notes = meta.get("expected_safety_notes", [])
 
     if dry_run:
         return {
             "ticket_id": ticket["ticket_id"],
             "scenario": ticket.get("scenario", "unknown"),
-            "expected_risk": ticket.get("_meta", {}).get("expected_risk", "unknown"),
+            "expected_risk": expected_risk,
             "predicted_risk": "N/A (dry-run)",
             "confidence": None,
             "knowledge_matched": len(knowledge_out.matched_codes),
@@ -79,6 +186,9 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
             "correct": None,
             "error": None,
             "elapsed_s": 0.0,
+            "safety_eval": None,
+            "root_cause_eval": None,
+            "step_eval": None,
         }
 
     t0 = time.time()
@@ -90,14 +200,18 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
             knowledge_context=knowledge_out.context_block,
         )
         elapsed = round(time.time() - t0, 2)
-        expected = ticket.get("_meta", {}).get("expected_risk", "unknown")
         predicted = triage_out.risk_level
-        correct = predicted == expected if expected != "unknown" else None
+        correct = predicted == expected_risk if expected_risk != "unknown" else None
+
+        # Multi-dimensional evaluation
+        safety_eval = _evaluate_safety_coverage(triage_out, expected_safety_notes)
+        root_cause_eval = _evaluate_root_cause_quality(triage_out, expected_root_cause)
+        step_eval = _evaluate_step_quality(triage_out)
 
         return {
             "ticket_id": ticket["ticket_id"],
             "scenario": ticket.get("scenario", "unknown"),
-            "expected_risk": expected,
+            "expected_risk": expected_risk,
             "predicted_risk": predicted,
             "confidence": triage_out.confidence,
             "knowledge_matched": len(knowledge_out.matched_codes),
@@ -105,12 +219,15 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
             "correct": correct,
             "error": None,
             "elapsed_s": elapsed,
+            "safety_eval": safety_eval,
+            "root_cause_eval": root_cause_eval,
+            "step_eval": step_eval,
         }
     except LLMUnavailableError as e:
         return {
             "ticket_id": ticket["ticket_id"],
             "scenario": ticket.get("scenario", "unknown"),
-            "expected_risk": ticket.get("_meta", {}).get("expected_risk", "unknown"),
+            "expected_risk": expected_risk,
             "predicted_risk": "ERROR",
             "confidence": None,
             "knowledge_matched": len(knowledge_out.matched_codes),
@@ -118,12 +235,15 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
             "correct": False,
             "error": f"LLM_UNAVAILABLE: {e}",
             "elapsed_s": round(time.time() - t0, 2),
+            "safety_eval": None,
+            "root_cause_eval": None,
+            "step_eval": None,
         }
     except Exception as e:
         return {
             "ticket_id": ticket["ticket_id"],
             "scenario": ticket.get("scenario", "unknown"),
-            "expected_risk": ticket.get("_meta", {}).get("expected_risk", "unknown"),
+            "expected_risk": expected_risk,
             "predicted_risk": "ERROR",
             "confidence": None,
             "knowledge_matched": len(knowledge_out.matched_codes),
@@ -131,6 +251,9 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
             "correct": False,
             "error": str(e),
             "elapsed_s": round(time.time() - t0, 2),
+            "safety_eval": None,
+            "root_cause_eval": None,
+            "step_eval": None,
         }
 
 
@@ -139,7 +262,7 @@ def run_pipeline(ticket: dict[str, Any], dry_run: bool = False) -> dict[str, Any
 # ---------------------------------------------------------------------------
 
 def compute_metrics(results: list[dict]) -> dict[str, Any]:
-    """Compute accuracy, precision, recall per risk level and overall."""
+    """Compute multi-dimensional metrics: accuracy, precision, recall, safety, root cause, latency."""
     levels = ["low", "medium", "high"]
     evaluable = [r for r in results if r["correct"] is not None and r["predicted_risk"] != "ERROR"]
 
@@ -160,13 +283,8 @@ def compute_metrics(results: list[dict]) -> dict[str, Any]:
         f1 = round(2 * precision * recall / (precision + recall), 4) if (precision + recall) > 0 else 0.0
         support = sum(1 for r in evaluable if r["expected_risk"] == level)
         per_level[level] = {
-            "precision": precision,
-            "recall": recall,
-            "f1": f1,
-            "support": support,
-            "tp": tp,
-            "fp": fp,
-            "fn": fn,
+            "precision": precision, "recall": recall, "f1": f1,
+            "support": support, "tp": tp, "fp": fp, "fn": fn,
         }
 
     # Per-scenario accuracy
@@ -181,12 +299,51 @@ def compute_metrics(results: list[dict]) -> dict[str, Any]:
     confidences = [r["confidence"] for r in evaluable if r["confidence"] is not None]
     avg_confidence = round(sum(confidences) / len(confidences), 4) if confidences else 0.0
 
-    # Latency stats
-    latencies = [r["elapsed_s"] for r in evaluable]
-    avg_latency = round(sum(latencies) / len(latencies), 2) if latencies else 0.0
-    p95_latency = round(sorted(latencies)[int(len(latencies) * 0.95)], 2) if latencies else 0.0
+    # Latency stats (p50/p95/p99)
+    latencies = sorted([r["elapsed_s"] for r in evaluable])
+    n = len(latencies)
+    avg_latency = round(sum(latencies) / n, 2) if n else 0.0
+    p50_latency = round(latencies[int(n * 0.50)], 2) if n else 0.0
+    p95_latency = round(latencies[int(n * 0.95)], 2) if n else 0.0
+    p99_latency = round(latencies[min(int(n * 0.99), n - 1)], 2) if n else 0.0
 
-    # Error count
+    # Safety coverage (new dimension)
+    safety_evals = [r["safety_eval"] for r in evaluable if r.get("safety_eval")]
+    safety_coverage_avg = 0.0
+    safety_has_notes_pct = 0.0
+    if safety_evals:
+        scores = [s.get("coverage_score", 0.0) for s in safety_evals]
+        safety_coverage_avg = round(sum(scores) / len(scores), 4)
+        has_notes = [1 for s in safety_evals if s.get("has_safety_notes")]
+        safety_has_notes_pct = round(len(has_notes) / len(safety_evals), 4)
+
+    # Root cause quality (new dimension)
+    rc_evals = [r["root_cause_eval"] for r in evaluable if r.get("root_cause_eval")]
+    root_cause_quality_avg = 0.0
+    root_cause_mentioned_pct = 0.0
+    if rc_evals:
+        scores = [s.get("quality_score", 0.0) for s in rc_evals]
+        root_cause_quality_avg = round(sum(scores) / len(scores), 4)
+        mentioned = [1 for s in rc_evals if s.get("expected_mentioned")]
+        root_cause_mentioned_pct = round(len(mentioned) / len(rc_evals), 4)
+
+    # Step quality (new dimension)
+    step_evals = [r["step_eval"] for r in evaluable if r.get("step_eval")]
+    step_actionable_pct = 0.0
+    avg_steps = 0.0
+    if step_evals:
+        actionable = [s.get("actionable_pct", 0.0) for s in step_evals]
+        step_actionable_pct = round(sum(actionable) / len(actionable), 4)
+        counts = [s.get("step_count", 0) for s in step_evals]
+        avg_steps = round(sum(counts) / len(counts), 1)
+
+    # Calibration data export
+    calibration_samples = [
+        {"score": r["confidence"], "correct": 1 if r["correct"] else 0}
+        for r in evaluable
+        if r["confidence"] is not None
+    ]
+
     errors = [r for r in results if r.get("error")]
 
     return {
@@ -196,10 +353,27 @@ def compute_metrics(results: list[dict]) -> dict[str, Any]:
         "correct": overall_correct,
         "errors": len(errors),
         "avg_confidence": avg_confidence,
-        "avg_latency_s": avg_latency,
-        "p95_latency_s": p95_latency,
+        "latency": {
+            "avg_s": avg_latency,
+            "p50_s": p50_latency,
+            "p95_s": p95_latency,
+            "p99_s": p99_latency,
+        },
+        "safety": {
+            "avg_coverage_score": safety_coverage_avg,
+            "has_notes_pct": safety_has_notes_pct,
+        },
+        "root_cause": {
+            "avg_quality_score": root_cause_quality_avg,
+            "expected_mentioned_pct": root_cause_mentioned_pct,
+        },
+        "step_quality": {
+            "actionable_pct": step_actionable_pct,
+            "avg_step_count": avg_steps,
+        },
         "per_risk_level": per_level,
         "per_scenario": scenario_accuracy,
+        "calibration_samples": calibration_samples,
     }
 
 
@@ -216,7 +390,14 @@ def print_summary(metrics: dict, results: list[dict]) -> None:
     print(f"\n  Overall Accuracy:    {metrics['overall_accuracy_pct']} ({metrics['correct']}/{metrics['evaluated']} tickets)")
     print(f"  Errors / Timeouts:  {metrics['errors']}")
     print(f"  Avg Confidence:     {metrics['avg_confidence'] * 100:.1f}%")
-    print(f"  Avg Latency:        {metrics['avg_latency_s']}s  |  p95: {metrics['p95_latency_s']}s")
+    lat = metrics.get("latency", {})
+    print(f"  Latency:            avg={lat.get('avg_s',0)}s  p50={lat.get('p50_s',0)}s  p95={lat.get('p95_s',0)}s  p99={lat.get('p99_s',0)}s")
+    safety = metrics.get("safety", {})
+    rc = metrics.get("root_cause", {})
+    sq = metrics.get("step_quality", {})
+    print(f"  Safety Coverage:    {safety.get('avg_coverage_score',0)*100:.1f}% avg | {safety.get('has_notes_pct',0)*100:.0f}% tickets have safety notes")
+    print(f"  Root Cause Quality: {rc.get('avg_quality_score',0)*100:.1f}% avg | {rc.get('expected_mentioned_pct',0)*100:.0f}% mention expected cause")
+    print(f"  Step Quality:       {sq.get('actionable_pct',0)*100:.1f}% actionable | avg {sq.get('avg_step_count',0):.1f} steps/ticket")
 
     print("\n  Risk Level Breakdown:")
     print(f"  {'Level':<10} {'Precision':>10} {'Recall':>8} {'F1':>8} {'Support':>9}")
@@ -247,6 +428,16 @@ def print_summary(metrics: dict, results: list[dict]) -> None:
             print(f"  ... and {len(wrong) - 10} more")
 
     print("\n" + "=" * 70)
+
+
+# ---------------------------------------------------------------------------
+# Macro F1 helper for regression gate
+# ---------------------------------------------------------------------------
+
+def _macro_f1(per_level: dict) -> float:
+    """Compute macro-averaged F1 from per_risk_level dict."""
+    f1_scores = [v.get("f1", 0.0) for v in per_level.values()]
+    return sum(f1_scores) / len(f1_scores) if f1_scores else 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -310,20 +501,62 @@ def main() -> None:
     # Save full results
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.utcnow().isoformat() + "Z"
+    full_output = {
+        "evaluated_at": timestamp,
+        "tickets_file": str(tickets_path),
+        "total_tickets": total,
+        "dry_run": args.dry_run,
+        "metrics": {k: v for k, v in metrics.items() if k != "calibration_samples"},
+        "results": results,
+    }
     with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "evaluated_at": datetime.utcnow().isoformat() + "Z",
-                "tickets_file": str(tickets_path),
-                "total_tickets": total,
-                "dry_run": args.dry_run,
-                "metrics": metrics,
-                "results": results,
-            },
-            f,
-            indent=2,
-        )
+        json.dump(full_output, f, indent=2)
     print(f"\n  Full results saved to: {output_path}")
+
+    # Save timestamped history snapshot
+    history_dir = Path(__file__).parent / "history"
+    history_dir.mkdir(exist_ok=True)
+    ts_slug = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+    history_path = history_dir / f"eval_{ts_slug}.json"
+    with open(history_path, "w", encoding="utf-8") as f:
+        json.dump({
+            "evaluated_at": timestamp,
+            "metrics": full_output["metrics"],
+        }, f, indent=2)
+    print(f"  History snapshot saved to: {history_path}")
+
+    # Save calibration data
+    if not args.dry_run and metrics.get("calibration_samples"):
+        cal_path = Path(__file__).parent / "calibration_data.json"
+        with open(cal_path, "w", encoding="utf-8") as f:
+            json.dump(metrics["calibration_samples"], f, indent=2)
+        print(f"  Calibration data saved to: {cal_path}")
+        print(f"  Run 'python -m calibration.calibrate' to update calibration model")
+
+    # Latency alert
+    lat = metrics.get("latency", {})
+    if lat.get("p95_s", 0) > 30:
+        print(f"\n  ⚠️  LATENCY ALERT: p95 latency ({lat['p95_s']}s) exceeds 30s threshold")
+
+    # Regression gate check (compare against last history)
+    history_files = sorted(history_dir.glob("eval_*.json"), reverse=True)
+    if len(history_files) >= 2:
+        prev_path = history_files[1]  # Second-most-recent
+        try:
+            with open(prev_path, encoding="utf-8") as f:
+                prev = json.load(f)
+            prev_f1 = _macro_f1(prev["metrics"].get("per_risk_level", {}))
+            curr_f1 = _macro_f1(metrics.get("per_risk_level", {}))
+            drop = prev_f1 - curr_f1
+            if drop > 0.02:
+                print(f"\n  🚨 REGRESSION GATE FAILED: Macro F1 dropped by {drop*100:.1f} points "
+                      f"(prev={prev_f1*100:.1f}%, curr={curr_f1*100:.1f}%)")
+                sys.exit(2)
+            else:
+                print(f"\n  ✅ Regression gate passed (F1 change: {(curr_f1-prev_f1)*100:+.1f}%)")
+        except Exception as exc:
+            print(f"\n  Regression gate skipped: {exc}")
 
 
 if __name__ == "__main__":

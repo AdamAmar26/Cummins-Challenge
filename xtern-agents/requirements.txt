@@ -11,3 +11,8 @@ psycopg2-binary>=2.9.9
 
 # ── JWT validation (Supabase: HS256 legacy + ES256/RS256 via JWKS) ─────────────
 PyJWT[crypto]>=2.8.0
+
+# ── Vector RAG (ChromaDB + semantic search) ───────────────────────────────────
+# Install with: pip install chromadb
+# chromadb>=0.4.0  # Uncomment to enable ChromaDB vector search
+# Falls back to TF-IDF keyword search if not installed

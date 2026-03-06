@@ -437,7 +437,7 @@ async def workflow_run_stream(
         if isinstance(evidence, dict):
             raw_codes = evidence.get("fault_codes", [])
             fault_codes = [str(c) for c in raw_codes] if isinstance(raw_codes, list) else []
-        knowledge_out = run_knowledge_agent(fault_codes)
+        knowledge_out = run_knowledge_agent(fault_codes, issue_text=ticket.issue_text or "")
         yield _sse({
             "stage": "knowledge",
             "status": "complete",
@@ -1032,7 +1032,10 @@ async def reconcile(request: ReconcileRequest, db: Session = Depends(get_db), _u
                 agent_name="KnowledgeAgent",
                 started_at=k_start,
             )
-            knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+            knowledge_out = run_knowledge_agent(
+                fault_codes_in_evidence,
+                issue_text=synthetic_ticket.issue_text or "",
+            )
             k_end = datetime.now(timezone.utc)
             log_decision(
                 db=db,
@@ -1472,7 +1475,10 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depe
         agent_name="KnowledgeAgent",
         started_at=k_start,
     )
-    knowledge_out = run_knowledge_agent(fault_codes_in_evidence)
+    knowledge_out = run_knowledge_agent(
+        fault_codes_in_evidence,
+        issue_text=ticket.issue_text or "",
+    )
     k_end = datetime.now(timezone.utc)
     log_decision(
         db=db,
@@ -1789,4 +1795,145 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depe
         status="READY",
         next_action="Proceed with recommended next steps.",
         source_mode=source_mode,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Telematics Ingestion Endpoint
+# ---------------------------------------------------------------------------
+
+class TelematicsPayload(BaseModel):
+    equipment_id: Optional[str] = None
+    equipment_type: Optional[str] = None
+    engine_model: Optional[str] = None
+    location_context: Optional[str] = None
+    issue_text: Optional[str] = None
+    sensor_readings: dict = {}
+    fault_codes: list[str] = []
+    source: str = "telematics"
+    simulation_scenario: Optional[str] = None
+
+
+@app.post("/ingest/telematics", status_code=201)
+async def ingest_telematics(
+    payload: TelematicsPayload,
+    db: Session = Depends(lambda: SessionLocal()),
+):
+    """
+    Accept engine telematics data and automatically create a service ticket
+    when fault thresholds are breached. Simulates Cummins Connected Solutions
+    or INSITE telematics integration.
+
+    The created ticket is immediately queued for AI workflow processing.
+    """
+    ticket_id = f"TKT-TEL-{uuid.uuid4().hex[:6].upper()}"
+    workflow_id = str(uuid.uuid4())
+
+    # Build issue text if not provided
+    issue_text = payload.issue_text or (
+        f"Auto-generated telematics ticket from equipment {payload.equipment_id or 'unknown'}. "
+        f"Fault codes: {', '.join(payload.fault_codes) if payload.fault_codes else 'none'}. "
+        f"Source: {payload.source}"
+    )
+
+    # Merge sensor readings and fault codes into evidence
+    evidence = dict(payload.sensor_readings)
+    if payload.fault_codes:
+        evidence["fault_codes"] = payload.fault_codes
+    if payload.equipment_id:
+        evidence["equipment_id"] = payload.equipment_id
+
+    now = datetime.now(timezone.utc)
+
+    try:
+        db_ticket = ServiceTicket(
+            ticket_id=ticket_id,
+            workflow_id=workflow_id,
+            issue_text=issue_text,
+            location_context=payload.location_context or "Telematics auto-ingestion",
+            connectivity_status="online",
+            priority="high" if any(c in {"151", "415", "111"} for c in payload.fault_codes) else "medium",
+            status="DRAFT",
+            evidence_json=json.dumps(evidence),
+            equipment_id=payload.equipment_id,
+            source="telematics",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(db_ticket)
+        db.commit()
+        db.refresh(db_ticket)
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Failed to create ticket: {exc}")
+    finally:
+        db.close()
+
+    return {
+        "ticket_id": ticket_id,
+        "workflow_id": workflow_id,
+        "status": "created",
+        "message": f"Telematics ticket created from {payload.source}. AI workflow queued.",
+        "equipment_id": payload.equipment_id,
+        "fault_codes": payload.fault_codes,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Predictive Agent Endpoint
+# ---------------------------------------------------------------------------
+
+class PredictiveRequest(BaseModel):
+    equipment_id: Optional[str] = None
+    evidence: dict = {}
+    fault_codes: list[str] = []
+
+
+@app.post("/agent/predictive")
+def run_predictive_endpoint(
+    request: PredictiveRequest,
+    db: Session = Depends(lambda: SessionLocal()),
+    _user=Depends(get_current_user),
+):
+    """
+    Run the Predictive Maintenance Agent for a given evidence set.
+    Returns sensor threshold alerts, recurrence analysis, and PM schedule alerts.
+    """
+    from app.agents.predictive_agent import run_predictive_agent
+    try:
+        result = run_predictive_agent(
+            evidence=request.evidence,
+            equipment_id=request.equipment_id,
+            db=db,
+            fault_codes=request.fault_codes,
+        )
+        return result
+    finally:
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# Parts & Cost Estimation Endpoint
+# ---------------------------------------------------------------------------
+
+class CostEstimateRequest(BaseModel):
+    fault_codes: list[str] = []
+    suspected_root_causes: list[str] = []
+    risk_level: str = "medium"
+
+
+@app.post("/agent/cost-estimate")
+def cost_estimate(
+    request: CostEstimateRequest,
+    _user=Depends(get_current_user),
+):
+    """
+    Run the Parts & Cost Estimation Agent.
+    Returns estimated parts, labor hours, and total repair cost for the given fault codes.
+    """
+    from app.agents.cost_agent import run_cost_agent
+    return run_cost_agent(
+        fault_codes=request.fault_codes,
+        suspected_root_causes=request.suspected_root_causes,
+        risk_level=request.risk_level,
     )

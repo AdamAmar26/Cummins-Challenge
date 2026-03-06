@@ -1,0 +1,354 @@
+{
+  "_meta": {
+    "description": "Cummins service parts catalog mapping fault code systems to common replacement parts, labor estimates, and approximate costs. Prices are illustrative list prices (USD) based on publicly available Cummins/dealer pricing ranges. Actual prices vary by region and dealer.",
+    "currency": "USD",
+    "labor_rate_per_hour": 125,
+    "last_updated": "2026-03"
+  },
+  "parts_by_system": {
+    "cooling": [
+      {
+        "part_name": "Thermostat Kit (ISX/X15)",
+        "part_numbers": ["4910717", "4088776"],
+        "unit_cost_usd": 45,
+        "labor_hours": 1.5,
+        "applicable_codes": ["146", "151", "5006", "5007"],
+        "notes": "Replace thermostat and gasket; test opening temperature after replacement"
+      },
+      {
+        "part_name": "Water Pump Assembly (ISX)",
+        "part_numbers": ["3682725", "4088671"],
+        "unit_cost_usd": 280,
+        "labor_hours": 4.0,
+        "applicable_codes": ["265", "278", "146", "151"],
+        "notes": "Replace when weep hole leaking or impeller damaged; check drive gear"
+      },
+      {
+        "part_name": "Radiator (Heavy Duty)",
+        "part_numbers": ["3977426"],
+        "unit_cost_usd": 850,
+        "labor_hours": 5.0,
+        "applicable_codes": ["146", "151", "488"],
+        "notes": "Replace when core damaged or >25% tubes collapsed; inspect fan shroud"
+      },
+      {
+        "part_name": "Coolant Temperature Sensor (ECT-1)",
+        "part_numbers": ["3408526", "3034572"],
+        "unit_cost_usd": 28,
+        "labor_hours": 0.5,
+        "applicable_codes": ["144", "145"],
+        "notes": "Apply thread sealant; torque to 20 N·m"
+      },
+      {
+        "part_name": "Upper Radiator Hose",
+        "part_numbers": ["3928174"],
+        "unit_cost_usd": 65,
+        "labor_hours": 1.0,
+        "applicable_codes": ["146", "151", "265"],
+        "notes": "Inspect lower hose at same time; replace clamps"
+      },
+      {
+        "part_name": "Coolant Level Sensor",
+        "part_numbers": ["4089112"],
+        "unit_cost_usd": 35,
+        "labor_hours": 0.5,
+        "applicable_codes": ["195", "196", "2375"],
+        "notes": "Verify sensor actuation with coolant level test"
+      },
+      {
+        "part_name": "Fan Clutch Assembly",
+        "part_numbers": ["3698081"],
+        "unit_cost_usd": 320,
+        "labor_hours": 2.5,
+        "applicable_codes": ["245", "271", "272"],
+        "notes": "Test engagement at operating temperature before condemning"
+      },
+      {
+        "part_name": "Head Gasket Set (ISX)",
+        "part_numbers": ["4089122"],
+        "unit_cost_usd": 420,
+        "labor_hours": 20.0,
+        "applicable_codes": ["151", "146", "2375"],
+        "notes": "MAJOR REPAIR — requires head removal; check head for warpage; 100-hour re-torque required"
+      }
+    ],
+    "lubrication": [
+      {
+        "part_name": "Oil Pressure Sensor",
+        "part_numbers": ["3967251", "4921487"],
+        "unit_cost_usd": 32,
+        "labor_hours": 0.5,
+        "applicable_codes": ["135", "141", "415"],
+        "notes": "Verify actual pressure with mechanical gauge before replacing sensor"
+      },
+      {
+        "part_name": "Oil Filter (ISX — HD)",
+        "part_numbers": ["4089112", "LF9009"],
+        "unit_cost_usd": 22,
+        "labor_hours": 0.5,
+        "applicable_codes": ["415", "435", "143"],
+        "notes": "Cummins Fleetguard or equivalent; always replace with oil change"
+      },
+      {
+        "part_name": "Oil Pump Assembly (ISX)",
+        "part_numbers": ["4089113"],
+        "unit_cost_usd": 480,
+        "labor_hours": 8.0,
+        "applicable_codes": ["415", "435", "143"],
+        "notes": "MAJOR REPAIR — drain and remove oil pan; inspect oil pump drive; check oil pump relief valve"
+      },
+      {
+        "part_name": "Oil Temperature Sensor",
+        "part_numbers": ["4921513"],
+        "unit_cost_usd": 38,
+        "labor_hours": 0.5,
+        "applicable_codes": ["212", "213"],
+        "notes": "Apply thread sealant; check sensor port for blockage"
+      },
+      {
+        "part_name": "Oil Cooler Assembly",
+        "part_numbers": ["4089114"],
+        "unit_cost_usd": 380,
+        "labor_hours": 5.0,
+        "applicable_codes": ["179", "187", "214"],
+        "notes": "Pressure test new cooler before installation; inspect bypass valve"
+      }
+    ],
+    "fuel": [
+      {
+        "part_name": "Fuel Filter Kit (Primary + Secondary)",
+        "part_numbers": ["FS1003", "FF5052"],
+        "unit_cost_usd": 55,
+        "labor_hours": 0.75,
+        "applicable_codes": ["559", "449", "263"],
+        "notes": "Cummins Fleetguard filters; bleed fuel system after replacement"
+      },
+      {
+        "part_name": "Injector (ISX — Remanufactured)",
+        "part_numbers": ["4026222RX"],
+        "unit_cost_usd": 380,
+        "labor_hours": 1.5,
+        "applicable_codes": ["322", "323", "324", "325", "331", "332", "651"],
+        "notes": "Program trim code via INSITE after installation; perform cylinder contribution test"
+      },
+      {
+        "part_name": "Injector (ISX — New OEM)",
+        "part_numbers": ["4026222"],
+        "unit_cost_usd": 680,
+        "labor_hours": 1.5,
+        "applicable_codes": ["322", "323", "324", "325", "331", "332", "651"],
+        "notes": "Program trim code via INSITE after installation"
+      },
+      {
+        "part_name": "Fuel Rail Pressure Sensor",
+        "part_numbers": ["4921515"],
+        "unit_cost_usd": 65,
+        "labor_hours": 0.5,
+        "applicable_codes": ["254", "255", "157"],
+        "notes": "Depressurize system before removal; verify pressure with test gauge first"
+      },
+      {
+        "part_name": "High-Pressure Fuel Pump (ISX — Reman)",
+        "part_numbers": ["4088862RX"],
+        "unit_cost_usd": 1850,
+        "labor_hours": 8.0,
+        "applicable_codes": ["263", "449", "3699"],
+        "notes": "MAJOR REPAIR — prime HP pump before start; check inlet metering valve; inspect drive gear"
+      },
+      {
+        "part_name": "Lift Pump (ISX)",
+        "part_numbers": ["4921516"],
+        "unit_cost_usd": 180,
+        "labor_hours": 1.5,
+        "applicable_codes": ["559", "449", "2634"],
+        "notes": "Test outlet pressure (480–620 kPa) before condemning; check inlet screen"
+      },
+      {
+        "part_name": "Fuel Water Separator",
+        "part_numbers": ["FS1280"],
+        "unit_cost_usd": 38,
+        "labor_hours": 0.5,
+        "applicable_codes": ["2200"],
+        "notes": "Drain water bowl; inspect tank for contamination source"
+      }
+    ],
+    "turbocharger": [
+      {
+        "part_name": "VGT Turbocharger Assembly (ISX — Reman)",
+        "part_numbers": ["4956097RX"],
+        "unit_cost_usd": 2800,
+        "labor_hours": 8.0,
+        "applicable_codes": ["125", "3868", "3711", "3714", "2431", "2432"],
+        "notes": "MAJOR REPAIR — pre-oil center housing before start; check oil supply and drain lines; allow 5 min idle after install"
+      },
+      {
+        "part_name": "VGT Actuator (ISX)",
+        "part_numbers": ["4956099"],
+        "unit_cost_usd": 420,
+        "labor_hours": 2.0,
+        "applicable_codes": ["2420", "2421", "2422", "3868"],
+        "notes": "Calibrate with INSITE after replacement; test vane sweep"
+      },
+      {
+        "part_name": "Charge Air Cooler (CAC/Intercooler)",
+        "part_numbers": ["3973143"],
+        "unit_cost_usd": 460,
+        "labor_hours": 4.0,
+        "applicable_codes": ["155", "596", "125"],
+        "notes": "Pressure test before installation (138 kPa/20 psi); inspect all connection couplers"
+      },
+      {
+        "part_name": "Compressor Inlet Temperature Sensor",
+        "part_numbers": ["4921518"],
+        "unit_cost_usd": 28,
+        "labor_hours": 0.25,
+        "applicable_codes": ["2185", "2186"],
+        "notes": "Simple replacement; verify connector integrity"
+      }
+    ],
+    "aftertreatment": [
+      {
+        "part_name": "DPF Assembly (ISX — New)",
+        "part_numbers": ["2871785"],
+        "unit_cost_usd": 3200,
+        "labor_hours": 4.0,
+        "applicable_codes": ["3936", "4335"],
+        "notes": "Consider ash cleaning service ($300–600) before replacement; verify DOC condition first"
+      },
+      {
+        "part_name": "DPF Ash Cleaning Service",
+        "part_numbers": ["SERVICE-DPF-ASH"],
+        "unit_cost_usd": 450,
+        "labor_hours": 1.5,
+        "applicable_codes": ["3936", "4335", "4334"],
+        "notes": "Every 200,000–300,000 km; restore DPF to near-new backpressure"
+      },
+      {
+        "part_name": "DOC (Diesel Oxidation Catalyst) Assembly",
+        "part_numbers": ["2871784"],
+        "unit_cost_usd": 1800,
+        "labor_hours": 3.0,
+        "applicable_codes": ["427", "428"],
+        "notes": "Replace if regen cannot achieve DOC light-off; check for contamination"
+      },
+      {
+        "part_name": "SCR Catalyst Assembly",
+        "part_numbers": ["4326893"],
+        "unit_cost_usd": 2600,
+        "labor_hours": 4.0,
+        "applicable_codes": ["4094", "3226", "4111"],
+        "notes": "Replace if efficiency <85% after DEF quality confirmed and dosing system OK"
+      },
+      {
+        "part_name": "DEF Dosing Injector",
+        "part_numbers": ["4326895"],
+        "unit_cost_usd": 180,
+        "labor_hours": 1.0,
+        "applicable_codes": ["6596", "6597"],
+        "notes": "Clean crystallization with warm distilled water first; replace only if non-functional"
+      },
+      {
+        "part_name": "DEF Pump Module",
+        "part_numbers": ["4326897"],
+        "unit_cost_usd": 420,
+        "labor_hours": 1.5,
+        "applicable_codes": ["6595"],
+        "notes": "Test motor resistance before replacement; check wiring for open circuit"
+      },
+      {
+        "part_name": "DEF Tank Heater",
+        "part_numbers": ["4326899"],
+        "unit_cost_usd": 95,
+        "labor_hours": 1.0,
+        "applicable_codes": ["4360", "4361"],
+        "notes": "Required for cold climate operation; test heater resistance"
+      },
+      {
+        "part_name": "EGR Valve Assembly (ISX)",
+        "part_numbers": ["4089120"],
+        "unit_cost_usd": 480,
+        "labor_hours": 3.0,
+        "applicable_codes": ["2272", "2273", "2274", "2275", "2276"],
+        "notes": "Clean carbon deposits first; replace if valve mechanically stuck or solenoid failed"
+      },
+      {
+        "part_name": "EGR Cooler (ISX)",
+        "part_numbers": ["4089121"],
+        "unit_cost_usd": 520,
+        "labor_hours": 5.0,
+        "applicable_codes": ["543", "544", "545"],
+        "notes": "Pressure test after installation; inspect for coolant leak into EGR passages"
+      },
+      {
+        "part_name": "DPF Differential Pressure Sensor",
+        "part_numbers": ["4921519"],
+        "unit_cost_usd": 75,
+        "labor_hours": 0.5,
+        "applicable_codes": ["3251", "3252", "4334"],
+        "notes": "Check pressure ports for blockage before replacing; blow out with compressed air"
+      }
+    ],
+    "electrical": [
+      {
+        "part_name": "ECM (Engine Control Module) — Reman",
+        "part_numbers": ["3408486RX"],
+        "unit_cost_usd": 1200,
+        "labor_hours": 2.0,
+        "applicable_codes": ["111", "112"],
+        "notes": "MAJOR — transfer calibration data; verify supply voltage before condemning ECM"
+      },
+      {
+        "part_name": "Battery (Group 31, 925 CCA)",
+        "part_numbers": ["BATT-31-925"],
+        "unit_cost_usd": 185,
+        "labor_hours": 0.5,
+        "applicable_codes": ["441", "442"],
+        "notes": "Load test before replacement; check charging system too"
+      },
+      {
+        "part_name": "Alternator (12V/160A — Reman)",
+        "part_numbers": ["3973144RX"],
+        "unit_cost_usd": 280,
+        "labor_hours": 1.5,
+        "applicable_codes": ["441", "442", "598"],
+        "notes": "Check belt and tensioner at same time"
+      },
+      {
+        "part_name": "Sensor Supply Voltage Harness Repair Kit",
+        "part_numbers": ["SERVICE-HARNESS-5V"],
+        "unit_cost_usd": 45,
+        "labor_hours": 2.0,
+        "applicable_codes": ["227", "228"],
+        "notes": "Inspect for chafed wiring causing 5V reference short to ground"
+      }
+    ],
+    "speed_sensor": [
+      {
+        "part_name": "Engine Speed Sensor (Magnetic, ISX)",
+        "part_numbers": ["3408523"],
+        "unit_cost_usd": 55,
+        "labor_hours": 0.5,
+        "applicable_codes": ["115", "116", "161", "162", "636"],
+        "notes": "Set air gap 0.5–1.5 mm; inspect reluctor wheel before replacing sensor"
+      },
+      {
+        "part_name": "Vehicle Speed Sensor",
+        "part_numbers": ["3408524"],
+        "unit_cost_usd": 38,
+        "labor_hours": 0.5,
+        "applicable_codes": ["241", "242", "243"],
+        "notes": "Verify calibration for tire size after replacement"
+      }
+    ]
+  },
+  "labor_operations": {
+    "oil_change_standard": {"description": "Engine oil and filter change", "hours": 0.75},
+    "coolant_system_flush": {"description": "Full coolant system flush and refill", "hours": 2.0},
+    "dpf_forced_regen": {"description": "Forced DPF regen via INSITE", "hours": 1.5},
+    "injector_trim_programming": {"description": "Program injector trim codes via INSITE", "hours": 0.5},
+    "cylinder_contribution_test": {"description": "Cylinder balance and contribution test", "hours": 1.0},
+    "compression_test": {"description": "Engine compression test (all cylinders)", "hours": 2.5},
+    "fuel_pressure_test": {"description": "Fuel system pressure testing", "hours": 1.5},
+    "ecm_calibration": {"description": "ECM calibration update via INSITE", "hours": 0.75}
+  }
+}

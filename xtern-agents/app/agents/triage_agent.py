@@ -1,7 +1,10 @@
 import json
+import logging
 
 from app.schemas.agent_outputs import TriageOutput
 from app.services.ollama_client import OllamaError, generate
+
+logger = logging.getLogger(__name__)
 
 
 class LLMUnavailableError(RuntimeError):
@@ -131,12 +134,18 @@ def run_triage_agent(
                 rl = "medium"
             data["risk_level"] = rl
 
-            # Clamp confidence
+            # Clamp confidence, then apply Platt scaling calibration
             try:
                 conf = float(data.get("confidence", 0.4))
             except (TypeError, ValueError):
                 conf = 0.4
-            data["confidence"] = max(0.0, min(1.0, conf))
+            conf = max(0.0, min(1.0, conf))
+            try:
+                from calibration.calibrate import get_calibrator
+                conf = get_calibrator().calibrate(conf)
+            except Exception:
+                pass
+            data["confidence"] = conf
 
             return TriageOutput(**data)
         except OllamaError:

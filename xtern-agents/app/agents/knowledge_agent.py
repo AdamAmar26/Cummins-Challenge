@@ -4,25 +4,30 @@ Fault Code Knowledge Agent — RAG-style retrieval from the fault code database.
 This agent performs Retrieval-Augmented Generation (RAG) by:
 1. Accepting a list of fault codes extracted from evidence
 2. Looking up each code in the pre-loaded fault_codes.json knowledge base
-3. Returning structured, enriched context for each matched code
+3. Optionally running semantic search (ChromaDB / keyword fallback) on the
+   issue text to retrieve relevant knowledge-base documents
+4. Returning structured, enriched context for each matched code
 
 This context is then injected into the Triage Agent prompt, replacing the
 static in-prompt reference table with dynamic, evidence-specific retrieval.
 
-Architecture note: This is Agent #4 in the pipeline (Knowledge → Evidence →
+Architecture note: This is Agent #1 in the pipeline (Knowledge → Evidence →
 Triage → Escalation), demonstrating a retrieval preprocessing step before
 LLM inference — a foundational RAG pattern.
 """
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 from app.schemas.agent_outputs import KnowledgeAgentOutput, RetrievedFaultCode
 
-AGENT_VERSION = "v1"
+logger = logging.getLogger(__name__)
+
+AGENT_VERSION = "v2"
 
 # ---------------------------------------------------------------------------
 # Knowledge base loading (loaded once at import time)
@@ -38,10 +43,13 @@ def _load_fault_codes() -> dict[str, dict[str, Any]]:
         if path.exists():
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-            return {
-                entry["code"]: entry
-                for entry in data.get("cummins_isx_fault_codes", [])
-            }
+            # Support both old key (cummins_isx_fault_codes) and new key (cummins_fault_codes)
+            codes = (
+                data.get("cummins_fault_codes")
+                or data.get("cummins_isx_fault_codes")
+                or []
+            )
+            return {entry["code"]: entry for entry in codes}
     return {}
 
 
@@ -60,12 +68,18 @@ _SEVERITY_RISK_MAP = {
 # Agent interface
 # ---------------------------------------------------------------------------
 
-def run_knowledge_agent(fault_codes: list[str]) -> KnowledgeAgentOutput:
+def run_knowledge_agent(
+    fault_codes: list[str],
+    issue_text: str = "",
+    use_semantic_search: bool = True,
+) -> KnowledgeAgentOutput:
     """
     Retrieve fault code knowledge for a list of codes extracted from evidence.
 
     Args:
         fault_codes: List of fault code strings (e.g. ["151", "146", "415"])
+        issue_text: Free-text issue description for semantic search fallback
+        use_semantic_search: If True and issue_text provided, augment with semantic results
 
     Returns:
         KnowledgeAgentOutput with matched codes, unmatched codes, and
@@ -118,6 +132,18 @@ def run_knowledge_agent(fault_codes: list[str]) -> KnowledgeAgentOutput:
             "FAULT CODE KNOWLEDGE BASE: No matching codes found in database. "
             "Evaluate issue based on symptom description only."
         )
+
+    # Augment with semantic search when issue text is available
+    semantic_block = ""
+    if use_semantic_search and issue_text:
+        try:
+            from app.services.vector_store import get_semantic_context_block
+            semantic_block = get_semantic_context_block(issue_text, n_results=4)
+        except Exception as exc:
+            logger.debug("Semantic search skipped: %s", exc)
+
+    if semantic_block:
+        context_block = context_block + "\n" + semantic_block
 
     return KnowledgeAgentOutput(
         matched_codes=matched,

@@ -1,87 +1,2899 @@
 {
-  "cummins_isx_fault_codes": [
-    {"code": "111", "description": "ECM Critical Internal Failure", "severity": "critical", "system": "ECM", "spn": "628", "fmi": "12", "source_ref": "SAE J1939 SPN 628"},
-    {"code": "115", "description": "Engine Magnetic Speed/Position Sensor Signal Loss", "severity": "critical", "system": "speed_sensor", "spn": "636", "fmi": "7", "source_ref": "SAE J1939 SPN 636"},
-    {"code": "122", "description": "Intake Manifold Pressure Sensor Circuit — Voltage Above Normal", "severity": "moderate", "system": "intake", "spn": "102", "fmi": "3"},
-    {"code": "123", "description": "Intake Manifold Pressure Sensor Circuit — Voltage Below Normal", "severity": "moderate", "system": "intake", "spn": "102", "fmi": "4"},
-    {"code": "125", "description": "Intake Manifold Pressure Below Normal Operating Range", "severity": "moderate", "system": "intake", "spn": "102", "fmi": "17"},
-    {"code": "131", "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Above Normal", "severity": "moderate", "system": "throttle", "spn": "91", "fmi": "3"},
-    {"code": "132", "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Below Normal", "severity": "moderate", "system": "throttle", "spn": "91", "fmi": "4"},
-    {"code": "133", "description": "Accelerator Pedal or Lever Position Sensor 1 — Data Erratic", "severity": "moderate", "system": "throttle", "spn": "91", "fmi": "2"},
-    {"code": "135", "description": "Engine Oil Pressure Sensor 1 Circuit — Voltage Above Normal", "severity": "low", "system": "lubrication", "spn": "100", "fmi": "3"},
-    {"code": "141", "description": "Engine Oil Pressure Sensor 1 Circuit — Voltage Below Normal", "severity": "low", "system": "lubrication", "spn": "100", "fmi": "4"},
-    {"code": "143", "description": "Engine Oil Rifle Pressure Below Normal Operating Range", "severity": "critical", "system": "lubrication", "spn": "100", "fmi": "17", "source_ref": "SAE J1939 SPN 100"},
-    {"code": "144", "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Above Normal", "severity": "low", "system": "cooling", "spn": "110", "fmi": "3"},
-    {"code": "145", "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Below Normal", "severity": "low", "system": "cooling", "spn": "110", "fmi": "4"},
-    {"code": "146", "description": "Engine Coolant Temperature High — Moderately Severe", "severity": "moderate", "system": "cooling", "spn": "110", "fmi": "15", "source_ref": "SAE J1939 SPN 110 FMI 15"},
-    {"code": "151", "description": "Engine Coolant Temperature High — Most Severe (STOP ENGINE)", "severity": "critical", "system": "cooling", "spn": "110", "fmi": "16", "source_ref": "SAE J1939 SPN 110 FMI 16"},
-    {"code": "153", "description": "Intake Manifold Temperature Sensor Circuit — Voltage Above Normal", "severity": "low", "system": "intake", "spn": "105", "fmi": "3"},
-    {"code": "154", "description": "Intake Manifold Temperature Sensor Circuit — Voltage Below Normal", "severity": "low", "system": "intake", "spn": "105", "fmi": "4"},
-    {"code": "155", "description": "Intake Manifold Temperature High — Warning Level", "severity": "moderate", "system": "intake", "spn": "105", "fmi": "15"},
-    {"code": "157", "description": "Engine Fuel Pressure 1 — High", "severity": "moderate", "system": "fuel", "spn": "157", "fmi": "16"},
-    {"code": "161", "description": "Engine Speed Sensor 2 Circuit — Voltage Above Normal", "severity": "moderate", "system": "speed_sensor", "spn": "636", "fmi": "3"},
-    {"code": "162", "description": "Engine Speed Sensor 2 Circuit — Voltage Below Normal", "severity": "moderate", "system": "speed_sensor", "spn": "636", "fmi": "4"},
-    {"code": "179", "description": "Engine Oil Temperature High — Warning Level", "severity": "moderate", "system": "lubrication", "spn": "175", "fmi": "15"},
-    {"code": "187", "description": "Engine Oil Temperature High — Derate Level", "severity": "critical", "system": "lubrication", "spn": "175", "fmi": "16"},
-    {"code": "195", "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor High", "severity": "moderate", "system": "cooling", "spn": "111", "fmi": "3"},
-    {"code": "196", "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor Low", "severity": "moderate", "system": "cooling", "spn": "111", "fmi": "4"},
-    {"code": "212", "description": "Engine Oil Temperature Sensor Circuit — Voltage Above Normal", "severity": "moderate", "system": "lubrication", "spn": "175", "fmi": "3"},
-    {"code": "213", "description": "Engine Oil Temperature Sensor Circuit — Voltage Below Normal", "severity": "moderate", "system": "lubrication", "spn": "175", "fmi": "4"},
-    {"code": "214", "description": "Engine Oil Temperature Too High — Critical Level", "severity": "critical", "system": "lubrication", "spn": "175", "fmi": "31"},
-    {"code": "221", "description": "Barometric Pressure Sensor Circuit — Voltage Above Normal", "severity": "low", "system": "intake", "spn": "108", "fmi": "3"},
-    {"code": "222", "description": "Barometric Pressure Sensor Circuit — Voltage Below Normal", "severity": "low", "system": "intake", "spn": "108", "fmi": "4"},
-    {"code": "227", "description": "Sensor Supply Voltage 1 — Voltage Below Normal", "severity": "moderate", "system": "electrical", "spn": "3509", "fmi": "4"},
-    {"code": "228", "description": "Sensor Supply Voltage 2 — Voltage Below Normal", "severity": "moderate", "system": "electrical", "spn": "3510", "fmi": "4"},
-    {"code": "234", "description": "Engine Speed High — Critical Overspeed", "severity": "critical", "system": "speed_sensor", "spn": "190", "fmi": "16", "source_ref": "SAE J1939 SPN 190"},
-    {"code": "238", "description": "Engine Fan Speed Sensor — Data Erratic", "severity": "low", "system": "cooling", "spn": "996", "fmi": "2"},
-    {"code": "241", "description": "Vehicle Speed Sensor — Data Erratic, Intermittent, or Incorrect", "severity": "low", "system": "speed_sensor", "spn": "84", "fmi": "2"},
-    {"code": "245", "description": "Fan Control Circuit — High Voltage", "severity": "low", "system": "cooling", "spn": "975", "fmi": "3"},
-    {"code": "254", "description": "Engine Fuel Delivery Pressure Sensor — Voltage Below Normal", "severity": "moderate", "system": "fuel", "spn": "94", "fmi": "4"},
-    {"code": "255", "description": "Engine Fuel Delivery Pressure Sensor — Voltage Above Normal", "severity": "moderate", "system": "fuel", "spn": "94", "fmi": "3"},
-    {"code": "261", "description": "Engine Injector Metering Rail 1 Pressure — High", "severity": "critical", "system": "fuel", "spn": "157", "fmi": "0"},
-    {"code": "263", "description": "Engine Injector Metering Rail 1 Pressure — Low", "severity": "critical", "system": "fuel", "spn": "157", "fmi": "1"},
-    {"code": "265", "description": "Engine Coolant Pressure — Low", "severity": "moderate", "system": "cooling", "spn": "109", "fmi": "17"},
-    {"code": "271", "description": "Engine Fan Clutch Circuit — Current Below Normal", "severity": "low", "system": "cooling", "spn": "975", "fmi": "5"},
-    {"code": "272", "description": "Engine Fan Clutch Circuit — Current Above Normal", "severity": "low", "system": "cooling", "spn": "975", "fmi": "6"},
-    {"code": "278", "description": "Engine Coolant Pump Outlet Pressure — Low", "severity": "moderate", "system": "cooling", "spn": "109", "fmi": "17"},
-    {"code": "285", "description": "J1939 Datalink — Communications Lost with SAE J1939 Device", "severity": "moderate", "system": "electrical", "spn": "639", "fmi": "9"},
-    {"code": "322", "description": "Injector Cylinder 1 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "651", "fmi": "5"},
-    {"code": "323", "description": "Injector Cylinder 2 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "652", "fmi": "5"},
-    {"code": "324", "description": "Injector Cylinder 3 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "653", "fmi": "5"},
-    {"code": "325", "description": "Injector Cylinder 4 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "654", "fmi": "5"},
-    {"code": "331", "description": "Injector Cylinder 5 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "655", "fmi": "5"},
-    {"code": "332", "description": "Injector Cylinder 6 Circuit — Current Below Normal", "severity": "critical", "system": "fuel", "spn": "656", "fmi": "5"},
-    {"code": "415", "description": "Engine Oil Pressure Low — Critical Level", "severity": "critical", "system": "lubrication", "spn": "100", "fmi": "1", "source_ref": "SAE J1939 SPN 100 FMI 1"},
-    {"code": "427", "description": "Aftertreatment 1 Exhaust Gas Temperature Sensor — Above Normal", "severity": "moderate", "system": "aftertreatment", "spn": "3242", "fmi": "16"},
-    {"code": "428", "description": "Aftertreatment 1 Diesel Oxidation Catalyst Inlet Temperature — Above Normal", "severity": "moderate", "system": "aftertreatment", "spn": "3246", "fmi": "16"},
-    {"code": "435", "description": "Engine Oil Pressure Low — Warning Level", "severity": "moderate", "system": "lubrication", "spn": "100", "fmi": "18"},
-    {"code": "441", "description": "Battery 1 Voltage — Low Warning", "severity": "moderate", "system": "electrical", "spn": "168", "fmi": "17"},
-    {"code": "442", "description": "Battery 1 Voltage — Critical Low", "severity": "critical", "system": "electrical", "spn": "168", "fmi": "1"},
-    {"code": "449", "description": "Fuel Pressure Low — Power Derate", "severity": "critical", "system": "fuel", "spn": "157", "fmi": "1", "source_ref": "SAE J1939 SPN 157 FMI 1"},
-    {"code": "488", "description": "Engine High Temperature Due to Low Power", "severity": "moderate", "system": "cooling", "spn": "110", "fmi": "31"},
-    {"code": "546", "description": "Fuel Control Actuator 1 Circuit — Voltage Below Normal", "severity": "critical", "system": "fuel", "spn": "1797", "fmi": "4"},
-    {"code": "547", "description": "Fuel Control Actuator 1 Circuit — Voltage Above Normal", "severity": "critical", "system": "fuel", "spn": "1797", "fmi": "3"},
-    {"code": "559", "description": "Engine Fuel Pressure Low — Idle Condition", "severity": "moderate", "system": "fuel", "spn": "157", "fmi": "17", "source_ref": "SAE J1939 SPN 157"},
-    {"code": "596", "description": "Engine Charge Air Cooler Outlet Temperature — Above Normal", "severity": "moderate", "system": "intake", "spn": "1127", "fmi": "16"},
-    {"code": "651", "description": "Injector Cylinder 1 — Mechanical System Not Responding", "severity": "critical", "system": "fuel", "spn": "651", "fmi": "7"},
-    {"code": "689", "description": "Engine Speed High — Warning Level", "severity": "moderate", "system": "speed_sensor", "spn": "190", "fmi": "15"},
-    {"code": "779", "description": "Intake Valve Actuation System Oil Pressure — Low", "severity": "moderate", "system": "valvetrain", "spn": "1239", "fmi": "17"},
-    {"code": "2185", "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Above Normal", "severity": "low", "system": "turbocharger", "spn": "172", "fmi": "3"},
-    {"code": "2186", "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Below Normal", "severity": "low", "system": "turbocharger", "spn": "172", "fmi": "4"},
-    {"code": "2249", "description": "Engine Fuel Pressure 1 Low — Idle Adaptive Enabled", "severity": "moderate", "system": "fuel", "spn": "157", "fmi": "18"},
-    {"code": "2272", "description": "EGR Valve Control Circuit — Current Below Normal", "severity": "moderate", "system": "aftertreatment", "spn": "2791", "fmi": "5", "source_ref": "SAE J1939 SPN 2791 — EGR Control"},
-    {"code": "2375", "description": "Coolant Level Low — Derate Active", "severity": "critical", "system": "cooling", "spn": "111", "fmi": "1"},
-    {"code": "2634", "description": "Engine Fuel Supply Pump Inlet Pressure — Below Normal", "severity": "moderate", "system": "fuel", "spn": "1382", "fmi": "17"},
-    {"code": "3226", "description": "Aftertreatment 1 Outlet NOx — Above Normal (High Level)", "severity": "moderate", "system": "aftertreatment", "spn": "3226", "fmi": "16", "source_ref": "SAE J1939 SPN 3226 — SCR NOx"},
-    {"code": "3711", "description": "Turbocharger 1 Speed — Erratic", "severity": "moderate", "system": "turbocharger", "spn": "103", "fmi": "2"},
-    {"code": "3714", "description": "Turbocharger Speed Sensor — Data Erratic", "severity": "moderate", "system": "turbocharger", "spn": "103", "fmi": "2"},
-    {"code": "3868", "description": "Turbocharger 1 Compressor Outlet Pressure — Above Normal", "severity": "moderate", "system": "turbocharger", "spn": "102", "fmi": "16"},
-    {"code": "3936", "description": "Aftertreatment 1 DPF Differential Pressure — Above Normal (High Soot)", "severity": "critical", "system": "aftertreatment", "spn": "3251", "fmi": "16", "source_ref": "SAE J1939 SPN 3251 — DPF Soot"},
-    {"code": "4094", "description": "Aftertreatment SCR Operator Inducement Active — DEF Quality or Dosing", "severity": "moderate", "system": "aftertreatment", "spn": "5246", "fmi": "31", "source_ref": "SAE J1939 SPN 5246 — SCR Inducement"},
-    {"code": "4334", "description": "Aftertreatment 1 DPF Differential Pressure — Erratic", "severity": "moderate", "system": "aftertreatment", "spn": "3251", "fmi": "2"},
-    {"code": "4335", "description": "Aftertreatment 1 Soot Load Percent — Above Normal (Force Regen Required)", "severity": "critical", "system": "aftertreatment", "spn": "3719", "fmi": "16"},
-    {"code": "5548", "description": "Engine Protection Shutdown — Imminent (Multiple Systems)", "severity": "critical", "system": "ECM", "spn": "1569", "fmi": "31", "source_ref": "SAE J1939 SPN 1569 — Engine Protection"},
-    {"code": "6595", "description": "Aftertreatment DEF Pump Motor — Open Circuit", "severity": "moderate", "system": "aftertreatment", "spn": "3361", "fmi": "5"},
-    {"code": "6596", "description": "Aftertreatment DEF Dosing Valve — Current Below Normal", "severity": "moderate", "system": "aftertreatment", "spn": "3363", "fmi": "5"}
+  "cummins_fault_codes": [
+    {
+      "code": "111",
+      "description": "ECM Critical Internal Failure — Bad Intelligent Device",
+      "severity": "critical",
+      "system": "ECM",
+      "spn": "628",
+      "fmi": "12",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Replace ECM; back up calibration data before replacement",
+      "derate_behavior": "Possible engine shutdown",
+      "source_ref": "SAE J1939 SPN 628 FMI 12"
+    },
+    {
+      "code": "112",
+      "description": "ECM Memory — Checksum Failure",
+      "severity": "critical",
+      "system": "ECM",
+      "spn": "628",
+      "fmi": "13",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Update ECM firmware; if persists replace ECM",
+      "derate_behavior": "Engine may not start",
+      "source_ref": "SAE J1939 SPN 628 FMI 13"
+    },
+    {
+      "code": "113",
+      "description": "ECM Power Supply — Voltage High",
+      "severity": "moderate",
+      "system": "ECM",
+      "spn": "620",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check charging system voltage; inspect alternator",
+      "derate_behavior": "None initially; escalates to derate if uncorrected",
+      "source_ref": "SAE J1939 SPN 620"
+    },
+    {
+      "code": "114",
+      "description": "ECM Power Supply — Voltage Low",
+      "severity": "moderate",
+      "system": "ECM",
+      "spn": "620",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Inspect battery terminals, charging system, ground straps",
+      "derate_behavior": "None; may cause erratic behavior",
+      "source_ref": "SAE J1939 SPN 620"
+    },
+    {
+      "code": "115",
+      "description": "Engine Magnetic Speed/Position Sensor Signal Loss",
+      "severity": "critical",
+      "system": "speed_sensor",
+      "spn": "636",
+      "fmi": "7",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK"
+      ],
+      "recommended_action": "Check sensor air gap (target 0.5–1.5 mm), inspect ring gear, replace sensor",
+      "derate_behavior": "Engine will not run or will shut down",
+      "source_ref": "SAE J1939 SPN 636 FMI 7"
+    },
+    {
+      "code": "116",
+      "description": "Engine Speed Sensor 1 — Data Erratic",
+      "severity": "moderate",
+      "system": "speed_sensor",
+      "spn": "190",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Inspect reluctor wheel for damage; check wiring harness for intermittent opens",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 190 FMI 2"
+    },
+    {
+      "code": "234",
+      "description": "Engine Speed High — Critical Overspeed",
+      "severity": "critical",
+      "system": "speed_sensor",
+      "spn": "190",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSX",
+        "QSK"
+      ],
+      "recommended_action": "Investigate runaway fuel condition; check governor; inspect for coolant or oil ingestion",
+      "derate_behavior": "Fuel cutoff; engine shutdown",
+      "source_ref": "SAE J1939 SPN 190 FMI 16"
+    },
+    {
+      "code": "689",
+      "description": "Engine Speed High — Warning Level",
+      "severity": "moderate",
+      "system": "speed_sensor",
+      "spn": "190",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check throttle pedal calibration; inspect for sticking accelerator linkage",
+      "derate_behavior": "None at warning level; shutdown at critical",
+      "source_ref": "SAE J1939 SPN 190 FMI 15"
+    },
+    {
+      "code": "161",
+      "description": "Engine Speed Sensor 2 Circuit — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "speed_sensor",
+      "spn": "636",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check sensor wiring for short to power; replace cam position sensor",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 636"
+    },
+    {
+      "code": "162",
+      "description": "Engine Speed Sensor 2 Circuit — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "speed_sensor",
+      "spn": "636",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check sensor wiring for open circuit or short to ground; replace cam sensor",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 636"
+    },
+    {
+      "code": "241",
+      "description": "Vehicle Speed Sensor — Data Erratic, Intermittent, or Incorrect",
+      "severity": "low",
+      "system": "speed_sensor",
+      "spn": "84",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Inspect VSS wiring; check sensor mounting; verify tire size calibration",
+      "derate_behavior": "No derate; may affect cruise control and speed limiting",
+      "source_ref": "SAE J1939 SPN 84"
+    },
+    {
+      "code": "242",
+      "description": "Vehicle Speed Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "speed_sensor",
+      "spn": "84",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB"
+      ],
+      "recommended_action": "Check VSS wiring for short to high voltage",
+      "derate_behavior": "No derate",
+      "source_ref": "SAE J1939 SPN 84"
+    },
+    {
+      "code": "243",
+      "description": "Vehicle Speed Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "speed_sensor",
+      "spn": "84",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB"
+      ],
+      "recommended_action": "Check VSS wiring for open or short to ground",
+      "derate_behavior": "No derate",
+      "source_ref": "SAE J1939 SPN 84"
+    },
+    {
+      "code": "131",
+      "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "91",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Inspect APS1 wiring for short to 5 V supply; replace APS if wiring OK",
+      "derate_behavior": "Engine limited to idle or limp-home speed",
+      "source_ref": "SAE J1939 SPN 91 FMI 3"
+    },
+    {
+      "code": "132",
+      "description": "Accelerator Pedal Position Sensor 1 Circuit — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "91",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Inspect APS1 wiring for open circuit or short to ground; replace sensor",
+      "derate_behavior": "Engine limited to idle",
+      "source_ref": "SAE J1939 SPN 91 FMI 4"
+    },
+    {
+      "code": "133",
+      "description": "Accelerator Pedal or Lever Position Sensor 1 — Data Erratic",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "91",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check connector for contamination; inspect harness for chafing; replace APS",
+      "derate_behavior": "Power derate 50%; engine limited to low speed",
+      "source_ref": "SAE J1939 SPN 91 FMI 2"
+    },
+    {
+      "code": "134",
+      "description": "Accelerator Pedal Position Sensor 2 Circuit — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "29",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Inspect APS2 wiring for short to 5 V supply",
+      "derate_behavior": "Engine limited to idle",
+      "source_ref": "SAE J1939 SPN 29"
+    },
+    {
+      "code": "136",
+      "description": "Accelerator Pedal Position Sensor 2 Circuit — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "29",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Inspect APS2 wiring for open circuit; replace sensor",
+      "derate_behavior": "Engine limited to idle",
+      "source_ref": "SAE J1939 SPN 29"
+    },
+    {
+      "code": "122",
+      "description": "Intake Manifold Pressure Sensor Circuit — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "102",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check MAP sensor wiring for short to 5V; replace MAP sensor",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 102 FMI 3"
+    },
+    {
+      "code": "123",
+      "description": "Intake Manifold Pressure Sensor Circuit — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "102",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check MAP sensor wiring for open or short to ground; replace MAP sensor",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 102 FMI 4"
+    },
+    {
+      "code": "125",
+      "description": "Intake Manifold Pressure Below Normal Operating Range",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "102",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check turbocharger boost; inspect charge air cooler for leaks; check for boost leaks in piping",
+      "derate_behavior": "Power derate 30–50%",
+      "source_ref": "SAE J1939 SPN 102 FMI 17"
+    },
+    {
+      "code": "126",
+      "description": "Intake Manifold Pressure Above Normal Operating Range",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "102",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15",
+        "QSX"
+      ],
+      "recommended_action": "Check VGT actuator; inspect wastegate; check for restricted exhaust",
+      "derate_behavior": "Power derate 25%; fuel cut if extreme",
+      "source_ref": "SAE J1939 SPN 102 FMI 16"
+    },
+    {
+      "code": "153",
+      "description": "Intake Manifold Temperature Sensor Circuit — Voltage Above Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "105",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check IAT sensor wiring for short to 5V supply",
+      "derate_behavior": "None; defaults to 25°C assumed value",
+      "source_ref": "SAE J1939 SPN 105"
+    },
+    {
+      "code": "154",
+      "description": "Intake Manifold Temperature Sensor Circuit — Voltage Below Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "105",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check IAT sensor wiring for open circuit; replace sensor",
+      "derate_behavior": "None; defaults to 25°C assumed value",
+      "source_ref": "SAE J1939 SPN 105"
+    },
+    {
+      "code": "155",
+      "description": "Intake Manifold Temperature High — Warning Level",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "105",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check charge air cooler for blockage or core damage; inspect intercooler connections",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 105 FMI 15"
+    },
+    {
+      "code": "596",
+      "description": "Engine Charge Air Cooler Outlet Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "intake",
+      "spn": "1127",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15",
+        "QSX"
+      ],
+      "recommended_action": "Clean or replace charge air cooler; check for coolant leaks into intake",
+      "derate_behavior": "Power derate 25–40%",
+      "source_ref": "SAE J1939 SPN 1127"
+    },
+    {
+      "code": "221",
+      "description": "Barometric Pressure Sensor Circuit — Voltage Above Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "108",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check barometric sensor wiring; replace sensor if wiring OK",
+      "derate_behavior": "No immediate derate; affects air/fuel ratio calculation",
+      "source_ref": "SAE J1939 SPN 108"
+    },
+    {
+      "code": "222",
+      "description": "Barometric Pressure Sensor Circuit — Voltage Below Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "108",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check barometric sensor wiring; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 108"
+    },
+    {
+      "code": "144",
+      "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Above Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check ECT sensor wiring for short to 5V; replace sensor",
+      "derate_behavior": "Engine uses default temperature of 80°C; no immediate derate",
+      "source_ref": "SAE J1939 SPN 110"
+    },
+    {
+      "code": "145",
+      "description": "Engine Coolant Temperature Sensor 1 Circuit — Voltage Below Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check ECT sensor wiring for open or short to ground; replace sensor",
+      "derate_behavior": "Engine uses default temperature; no immediate derate",
+      "source_ref": "SAE J1939 SPN 110"
+    },
+    {
+      "code": "146",
+      "description": "Engine Coolant Temperature High — Moderately Severe Level",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Stop vehicle safely; check coolant level; inspect for leaks; check fan operation; flush cooling system",
+      "derate_behavior": "Power derate 25–35%; amber warning lamp",
+      "source_ref": "SAE J1939 SPN 110 FMI 15"
+    },
+    {
+      "code": "151",
+      "description": "Engine Coolant Temperature High — Most Severe Level (STOP ENGINE)",
+      "severity": "critical",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Shut down engine immediately; check coolant level, thermostat, water pump, radiator; DO NOT add cold water to hot engine",
+      "derate_behavior": "Engine shutdown in 30–120 seconds; red stop lamp",
+      "source_ref": "SAE J1939 SPN 110 FMI 16"
+    },
+    {
+      "code": "195",
+      "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor High",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "111",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check coolant level sensor wiring; inspect float mechanism; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 111"
+    },
+    {
+      "code": "196",
+      "description": "Coolant Level Sensor 1 Circuit — 2-Wire Sensor Low",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "111",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check coolant level sensor wiring for open; replace sensor",
+      "derate_behavior": "No immediate derate; system logs low-coolant warning",
+      "source_ref": "SAE J1939 SPN 111"
+    },
+    {
+      "code": "265",
+      "description": "Engine Coolant Pressure — Low",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "109",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check coolant pump belt/gear drive; inspect pump impeller; check for air in system",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 109"
+    },
+    {
+      "code": "278",
+      "description": "Engine Coolant Pump Outlet Pressure — Low",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "109",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "X15",
+        "QSX"
+      ],
+      "recommended_action": "Inspect coolant pump for cavitation or impeller failure; check pressure cap; check for air entrainment",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 109"
+    },
+    {
+      "code": "238",
+      "description": "Engine Fan Speed Sensor — Data Erratic",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "996",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check fan speed sensor wiring; inspect reluctor wheel; replace sensor",
+      "derate_behavior": "No derate; fan defaults to full-on",
+      "source_ref": "SAE J1939 SPN 996"
+    },
+    {
+      "code": "245",
+      "description": "Fan Control Circuit — High Voltage",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "975",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fan solenoid wiring for short to 12V/24V; inspect fan clutch solenoid",
+      "derate_behavior": "Fan locked ON (safe default); no power derate",
+      "source_ref": "SAE J1939 SPN 975"
+    },
+    {
+      "code": "271",
+      "description": "Engine Fan Clutch Circuit — Current Below Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "975",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fan clutch solenoid wiring for open circuit; replace solenoid",
+      "derate_behavior": "Fan locked ON",
+      "source_ref": "SAE J1939 SPN 975"
+    },
+    {
+      "code": "272",
+      "description": "Engine Fan Clutch Circuit — Current Above Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "975",
+      "fmi": "6",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fan clutch wiring for short to ground; inspect solenoid resistance",
+      "derate_behavior": "Fan may be locked OFF — monitor engine temperature",
+      "source_ref": "SAE J1939 SPN 975"
+    },
+    {
+      "code": "488",
+      "description": "Engine High Temperature Due to Low Power Condition",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check for intake restriction; inspect coolant system; check thermostat open temperature",
+      "derate_behavior": "Power reduced to control temperature",
+      "source_ref": "SAE J1939 SPN 110 FMI 31"
+    },
+    {
+      "code": "2375",
+      "description": "Coolant Level Low — Derate Active",
+      "severity": "critical",
+      "system": "cooling",
+      "spn": "111",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check coolant level and refill; inspect for external leaks; check head gasket integrity",
+      "derate_behavior": "Power derate 50%; may escalate to shutdown",
+      "source_ref": "SAE J1939 SPN 111 FMI 1"
+    },
+    {
+      "code": "135",
+      "description": "Engine Oil Pressure Sensor 1 Circuit — Voltage Above Normal",
+      "severity": "low",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check oil pressure sensor wiring for short to 5V; replace sensor",
+      "derate_behavior": "No immediate derate; uses default 345 kPa",
+      "source_ref": "SAE J1939 SPN 100"
+    },
+    {
+      "code": "141",
+      "description": "Engine Oil Pressure Sensor 1 Circuit — Voltage Below Normal",
+      "severity": "low",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check oil pressure sensor wiring for open or short to ground; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 100"
+    },
+    {
+      "code": "143",
+      "description": "Engine Oil Rifle Pressure Below Normal Operating Range",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK"
+      ],
+      "recommended_action": "Check oil level immediately; inspect oil pump; check for oil filter bypass; check viscosity",
+      "derate_behavior": "Engine derate to 60% power; imminent shutdown warning",
+      "source_ref": "SAE J1939 SPN 100 FMI 17"
+    },
+    {
+      "code": "415",
+      "description": "Engine Oil Pressure Low — Critical Level",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Shut down engine immediately; check oil level; inspect oil pump; look for catastrophic oil loss",
+      "derate_behavior": "Engine shutdown to prevent catastrophic failure",
+      "source_ref": "SAE J1939 SPN 100 FMI 1"
+    },
+    {
+      "code": "435",
+      "description": "Engine Oil Pressure Low — Warning Level",
+      "severity": "moderate",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "18",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check oil level; inspect for oil leaks; change oil and filter if overdue",
+      "derate_behavior": "Amber warning; power derate 15%",
+      "source_ref": "SAE J1939 SPN 100 FMI 18"
+    },
+    {
+      "code": "179",
+      "description": "Engine Oil Temperature High — Warning Level",
+      "severity": "moderate",
+      "system": "lubrication",
+      "spn": "175",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check oil cooler for restrictions; inspect oil level; reduce load temporarily",
+      "derate_behavior": "Power derate 15%",
+      "source_ref": "SAE J1939 SPN 175 FMI 15"
+    },
+    {
+      "code": "187",
+      "description": "Engine Oil Temperature High — Derate Level",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "175",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Reduce engine load; inspect oil cooler bypass valve; check for low coolant flow affecting oil cooler",
+      "derate_behavior": "Power derate 40%; possible shutdown",
+      "source_ref": "SAE J1939 SPN 175 FMI 16"
+    },
+    {
+      "code": "212",
+      "description": "Engine Oil Temperature Sensor Circuit — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "lubrication",
+      "spn": "175",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Inspect oil temperature sensor wiring for short to 5V",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 175"
+    },
+    {
+      "code": "213",
+      "description": "Engine Oil Temperature Sensor Circuit — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "lubrication",
+      "spn": "175",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Inspect oil temperature sensor wiring for open circuit; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 175"
+    },
+    {
+      "code": "214",
+      "description": "Engine Oil Temperature Too High — Critical Level",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "175",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Shut down engine; inspect oil cooler and thermostat; check for contamination in oil",
+      "derate_behavior": "Engine shutdown",
+      "source_ref": "SAE J1939 SPN 175 FMI 31"
+    },
+    {
+      "code": "157",
+      "description": "Engine Fuel Pressure 1 — High",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check fuel pressure regulator; inspect injector return lines; check fuel supply pump output",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 157"
+    },
+    {
+      "code": "254",
+      "description": "Engine Fuel Delivery Pressure Sensor — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "94",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check fuel pressure sensor wiring for open or short to ground; replace sensor",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 94"
+    },
+    {
+      "code": "255",
+      "description": "Engine Fuel Delivery Pressure Sensor — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "94",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fuel pressure sensor wiring for short to 5V supply",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 94"
+    },
+    {
+      "code": "261",
+      "description": "Engine Injector Metering Rail 1 Pressure — High",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check fuel pressure relief valve; inspect high-pressure fuel pump; check for contaminated fuel",
+      "derate_behavior": "Power derate 50%; possible engine shutdown",
+      "source_ref": "SAE J1939 SPN 157 FMI 0"
+    },
+    {
+      "code": "263",
+      "description": "Engine Injector Metering Rail 1 Pressure — Low",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check fuel supply pump; inspect for air in fuel system; check fuel filter; inspect high-pressure pump",
+      "derate_behavior": "Power derate 50–75%; possible engine failure to run",
+      "source_ref": "SAE J1939 SPN 157 FMI 1"
+    },
+    {
+      "code": "322",
+      "description": "Injector Cylinder 1 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "651",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 1 wiring for open circuit; check injector solenoid resistance (target 0.5–1.0 Ω); replace injector",
+      "derate_behavior": "Cylinder 1 misfires; rough running; power loss proportional to displacement",
+      "source_ref": "SAE J1939 SPN 651 FMI 5"
+    },
+    {
+      "code": "323",
+      "description": "Injector Cylinder 2 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "652",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 2 wiring for open circuit; replace injector if resistance out of spec",
+      "derate_behavior": "Cylinder 2 misfire; rough running",
+      "source_ref": "SAE J1939 SPN 652 FMI 5"
+    },
+    {
+      "code": "324",
+      "description": "Injector Cylinder 3 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "653",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 3 wiring; inspect harness for chafing near cylinder head; replace injector",
+      "derate_behavior": "Cylinder 3 misfire",
+      "source_ref": "SAE J1939 SPN 653 FMI 5"
+    },
+    {
+      "code": "325",
+      "description": "Injector Cylinder 4 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "654",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 4 wiring; replace injector if resistance out of spec",
+      "derate_behavior": "Cylinder 4 misfire",
+      "source_ref": "SAE J1939 SPN 654 FMI 5"
+    },
+    {
+      "code": "331",
+      "description": "Injector Cylinder 5 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "655",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 5 wiring; inspect for harness damage; replace injector",
+      "derate_behavior": "Cylinder 5 misfire",
+      "source_ref": "SAE J1939 SPN 655 FMI 5"
+    },
+    {
+      "code": "332",
+      "description": "Injector Cylinder 6 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "656",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check injector 6 wiring; replace injector if resistance out of spec",
+      "derate_behavior": "Cylinder 6 misfire",
+      "source_ref": "SAE J1939 SPN 656 FMI 5"
+    },
+    {
+      "code": "333",
+      "description": "Injector Cylinder 7 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "657",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "X15",
+        "QSX"
+      ],
+      "recommended_action": "Check injector 7 wiring for open circuit; replace injector",
+      "derate_behavior": "Cylinder 7 misfire",
+      "source_ref": "SAE J1939 SPN 657 FMI 5"
+    },
+    {
+      "code": "334",
+      "description": "Injector Cylinder 8 Circuit — Current Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "658",
+      "fmi": "5",
+      "engine_family": [
+        "QSX",
+        "QSK"
+      ],
+      "recommended_action": "Check injector 8 wiring; replace injector",
+      "derate_behavior": "Cylinder 8 misfire",
+      "source_ref": "SAE J1939 SPN 658 FMI 5"
+    },
+    {
+      "code": "449",
+      "description": "Fuel Pressure Low — Power Derate Active",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check fuel supply; inspect for water contamination; check fuel filter restriction; inspect lift pump",
+      "derate_behavior": "Power derate 40–60%",
+      "source_ref": "SAE J1939 SPN 157 FMI 1"
+    },
+    {
+      "code": "546",
+      "description": "Fuel Control Actuator 1 Circuit — Voltage Below Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "1797",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fuel control valve wiring; test actuator solenoid resistance; replace actuator",
+      "derate_behavior": "Power derate 50%; rough operation",
+      "source_ref": "SAE J1939 SPN 1797"
+    },
+    {
+      "code": "547",
+      "description": "Fuel Control Actuator 1 Circuit — Voltage Above Normal",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "1797",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check fuel control valve wiring for short to 12/24V; replace actuator",
+      "derate_behavior": "Power derate 50%",
+      "source_ref": "SAE J1939 SPN 1797"
+    },
+    {
+      "code": "559",
+      "description": "Engine Fuel Pressure Low — Idle Condition",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check lift pump output pressure; inspect fuel filter; check for air in fuel system",
+      "derate_behavior": "No derate at idle; may escalate under load",
+      "source_ref": "SAE J1939 SPN 157"
+    },
+    {
+      "code": "2249",
+      "description": "Engine Fuel Pressure 1 Low — Idle Adaptive Strategy Enabled",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "18",
+      "engine_family": [
+        "ISX",
+        "ISB"
+      ],
+      "recommended_action": "Check fuel filter; inspect fuel supply line for restrictions; check lift pump",
+      "derate_behavior": "Adaptive fuel management active; performance reduced",
+      "source_ref": "SAE J1939 SPN 157 FMI 18"
+    },
+    {
+      "code": "2634",
+      "description": "Engine Fuel Supply Pump Inlet Pressure — Below Normal",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "1382",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check fuel filter restriction; inspect supply pump inlet screen; check fuel tank pickup",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 1382"
+    },
+    {
+      "code": "651",
+      "description": "Injector Cylinder 1 — Mechanical System Not Responding",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "651",
+      "fmi": "7",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Perform cylinder contribution test; inspect injector tip for wear; check for fuel diluting oil",
+      "derate_behavior": "Cylinder 1 disabled; severe power loss",
+      "source_ref": "SAE J1939 SPN 651 FMI 7"
+    },
+    {
+      "code": "227",
+      "description": "Sensor Supply Voltage 1 — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "electrical",
+      "spn": "3509",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check sensor supply wiring for short to ground; measure 5V reference; inspect sensors on same supply rail",
+      "derate_behavior": "Multiple sensor faults may be triggered",
+      "source_ref": "SAE J1939 SPN 3509"
+    },
+    {
+      "code": "228",
+      "description": "Sensor Supply Voltage 2 — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "electrical",
+      "spn": "3510",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check sensor supply 2 wiring; measure 5V reference at sensors on this rail",
+      "derate_behavior": "Multiple sensor faults may be triggered",
+      "source_ref": "SAE J1939 SPN 3510"
+    },
+    {
+      "code": "441",
+      "description": "Battery 1 Voltage — Low Warning",
+      "severity": "moderate",
+      "system": "electrical",
+      "spn": "168",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Test battery; inspect charging system; check alternator belt; inspect terminals",
+      "derate_behavior": "No derate; warning lamp active",
+      "source_ref": "SAE J1939 SPN 168 FMI 17"
+    },
+    {
+      "code": "442",
+      "description": "Battery 1 Voltage — Critical Low",
+      "severity": "critical",
+      "system": "electrical",
+      "spn": "168",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check battery state; jump-start safely; inspect alternator output; check for parasitic draw",
+      "derate_behavior": "ECM may reset; risk of engine stall",
+      "source_ref": "SAE J1939 SPN 168 FMI 1"
+    },
+    {
+      "code": "285",
+      "description": "J1939 Datalink — Communications Lost with SAE J1939 Device",
+      "severity": "moderate",
+      "system": "electrical",
+      "spn": "639",
+      "fmi": "9",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Inspect J1939 datalink wiring; check for broken CAN H/L wires; verify termination resistors (60 Ω each end)",
+      "derate_behavior": "Affected system defaults; may limit functionality",
+      "source_ref": "SAE J1939 SPN 639"
+    },
+    {
+      "code": "286",
+      "description": "J1939 Multiplexing — PGN Timeout",
+      "severity": "low",
+      "system": "electrical",
+      "spn": "639",
+      "fmi": "9",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check J1939 network termination; inspect for CAN bus errors; check module software versions",
+      "derate_behavior": "No derate unless critical PGN lost",
+      "source_ref": "SAE J1939 SPN 639"
+    },
+    {
+      "code": "781",
+      "description": "SAE J1939 Datalink — Bus Off",
+      "severity": "critical",
+      "system": "electrical",
+      "spn": "639",
+      "fmi": "12",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Diagnose CAN bus; check for damaged modules; verify wiring integrity; check for split termination",
+      "derate_behavior": "Multiple system failures; possible engine shutdown",
+      "source_ref": "SAE J1939 SPN 639 FMI 12"
+    },
+    {
+      "code": "427",
+      "description": "Aftertreatment 1 Exhaust Gas Temperature 1 — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3242",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Allow DPF regen to complete; check for regen event; inspect exhaust back pressure; check DOC inlet temp sensor",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "SAE J1939 SPN 3242"
+    },
+    {
+      "code": "428",
+      "description": "Aftertreatment 1 Diesel Oxidation Catalyst Inlet Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3246",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check for uncontrolled regen; inspect EGT sensor calibration; check for fuel contamination causing high HC",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 3246"
+    },
+    {
+      "code": "2272",
+      "description": "EGR Valve Control Circuit — Current Below Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2791",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Inspect EGR valve wiring for open circuit; test EGR valve actuator; clean EGR valve of carbon deposits",
+      "derate_behavior": "Power derate 25%; increased NOx emissions",
+      "source_ref": "SAE J1939 SPN 2791"
+    },
+    {
+      "code": "2273",
+      "description": "EGR Valve Control Circuit — Current Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2791",
+      "fmi": "6",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check EGR valve wiring for short to ground; replace EGR actuator",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 2791"
+    },
+    {
+      "code": "2274",
+      "description": "EGR Valve Position Sensor — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2791",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR valve position sensor wiring; replace EGR valve assembly",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 2791"
+    },
+    {
+      "code": "2275",
+      "description": "EGR Valve Position Sensor — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2791",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR valve position sensor wiring for open; replace EGR assembly",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 2791"
+    },
+    {
+      "code": "2276",
+      "description": "EGR Valve — Stuck Open",
+      "severity": "critical",
+      "system": "aftertreatment",
+      "spn": "2791",
+      "fmi": "7",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Clean EGR valve; remove carbon deposits; replace if stuck permanently; check EGR cooler for cracks",
+      "derate_behavior": "Power derate 40%; rough idle; white/black smoke",
+      "source_ref": "SAE J1939 SPN 2791 FMI 7"
+    },
+    {
+      "code": "3226",
+      "description": "Aftertreatment 1 Outlet NOx — Above Normal (High Level)",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3226",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check DEF quality and level; inspect SCR catalyst for poisoning; check DEF dosing system",
+      "derate_behavior": "SCR inducement active; power derate escalating over time",
+      "source_ref": "SAE J1939 SPN 3226 — SCR NOx"
+    },
+    {
+      "code": "3227",
+      "description": "Aftertreatment 1 Inlet NOx Sensor — Above Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3216",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR function; inspect combustion parameters; check NOx sensor calibration",
+      "derate_behavior": "No immediate derate; emissions compliance flag",
+      "source_ref": "SAE J1939 SPN 3216"
+    },
+    {
+      "code": "3711",
+      "description": "Turbocharger 1 Speed — Erratic",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "103",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check turbo speed sensor wiring; inspect compressor wheel for damage; check VGT actuator",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 103"
+    },
+    {
+      "code": "3714",
+      "description": "Turbocharger Speed Sensor — Data Erratic",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "103",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15"
+      ],
+      "recommended_action": "Inspect turbo speed sensor; check air gap; replace sensor",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "SAE J1939 SPN 103 FMI 2"
+    },
+    {
+      "code": "3868",
+      "description": "Turbocharger 1 Compressor Outlet Pressure — Above Normal",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "102",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check VGT actuator movement; inspect wastegate operation; check boost pressure sensor",
+      "derate_behavior": "Power derate 25%; boost cut",
+      "source_ref": "SAE J1939 SPN 102 FMI 16"
+    },
+    {
+      "code": "3936",
+      "description": "Aftertreatment 1 DPF Differential Pressure — Above Normal (High Soot Load)",
+      "severity": "critical",
+      "system": "aftertreatment",
+      "spn": "3251",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Perform forced DPF regeneration; inspect DPF for physical damage; check EGT sensors",
+      "derate_behavior": "Power derate 25–50%; forced regen may be inhibited",
+      "source_ref": "SAE J1939 SPN 3251 — DPF Soot"
+    },
+    {
+      "code": "4094",
+      "description": "Aftertreatment SCR Operator Inducement Active — DEF Quality or Dosing Issue",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "5246",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check DEF quality (must be ISO 22241-1); check DEF level; inspect DEF dosing injector; flush DEF system with fresh DEF",
+      "derate_behavior": "Speed limited to 5 mph (EPA inducement) if not corrected",
+      "source_ref": "SAE J1939 SPN 5246 — SCR Inducement"
+    },
+    {
+      "code": "4334",
+      "description": "Aftertreatment 1 DPF Differential Pressure — Erratic",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3251",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DPF pressure sensor wiring; inspect DPF delta-P sensor port for blockage; replace sensor",
+      "derate_behavior": "Regen inhibited; power derate 15%",
+      "source_ref": "SAE J1939 SPN 3251"
+    },
+    {
+      "code": "4335",
+      "description": "Aftertreatment 1 Soot Load Percent — Above Normal (Force Regen Required)",
+      "severity": "critical",
+      "system": "aftertreatment",
+      "spn": "3719",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Perform forced DPF regen using diagnostic tool; if regen fails, DPF requires ash cleaning or replacement",
+      "derate_behavior": "Power derate 50%; eventual shutdown if not corrected",
+      "source_ref": "SAE J1939 SPN 3719"
+    },
+    {
+      "code": "6595",
+      "description": "Aftertreatment DEF Pump Motor — Open Circuit",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3361",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DEF pump motor wiring; test pump motor resistance; replace DEF pump assembly",
+      "derate_behavior": "No DEF dosing; NOx inducement timer starts",
+      "source_ref": "SAE J1939 SPN 3361"
+    },
+    {
+      "code": "6596",
+      "description": "Aftertreatment DEF Dosing Valve — Current Below Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3363",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DEF dosing valve wiring; test valve actuation; inspect for DEF crystallization at injector tip",
+      "derate_behavior": "SCR inducement timer starts after extended non-dosing",
+      "source_ref": "SAE J1939 SPN 3363"
+    },
+    {
+      "code": "6597",
+      "description": "Aftertreatment DEF Dosing Valve — Current Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3363",
+      "fmi": "6",
+      "engine_family": [
+        "ISX",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check DEF dosing valve wiring for short; replace dosing valve",
+      "derate_behavior": "SCR inducement timer starts",
+      "source_ref": "SAE J1939 SPN 3363 FMI 6"
+    },
+    {
+      "code": "6598",
+      "description": "Aftertreatment 1 DEF Tank Level — Low",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "1761",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Refill DEF tank with ISO 22241-1 certified DEF",
+      "derate_behavior": "SCR inducement active when tank reaches 2.5% capacity",
+      "source_ref": "SAE J1939 SPN 1761"
+    },
+    {
+      "code": "6599",
+      "description": "Aftertreatment 1 DEF Tank Level — Critical Low",
+      "severity": "critical",
+      "system": "aftertreatment",
+      "spn": "1761",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Immediately refill DEF tank; engine speed restricted until DEF is refilled",
+      "derate_behavior": "Speed restricted to 5 mph (EPA mandated)",
+      "source_ref": "SAE J1939 SPN 1761 FMI 1"
+    },
+    {
+      "code": "6600",
+      "description": "Aftertreatment 1 DEF Tank Temperature — Above Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3031",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check DEF tank heat exchanger; verify cooling flow; allow cooling before recommencing",
+      "derate_behavior": "DEF dosing suspended until tank cools",
+      "source_ref": "SAE J1939 SPN 3031"
+    },
+    {
+      "code": "6601",
+      "description": "Aftertreatment 1 DEF Tank Temperature — Below Normal (Frozen DEF)",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3031",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Allow system to thaw via engine heat; check DEF tank heater operation; inspect tank heater circuit",
+      "derate_behavior": "DEF dosing suspended until thaw; NOx timer begins",
+      "source_ref": "SAE J1939 SPN 3031"
+    },
+    {
+      "code": "2185",
+      "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "turbocharger",
+      "spn": "172",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check turbo inlet temp sensor wiring for short to 5V; replace sensor",
+      "derate_behavior": "Defaults to ambient temperature; no immediate derate",
+      "source_ref": "SAE J1939 SPN 172"
+    },
+    {
+      "code": "2186",
+      "description": "Turbocharger Compressor Inlet Temperature Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "turbocharger",
+      "spn": "172",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check turbo inlet temp sensor wiring for open; replace sensor",
+      "derate_behavior": "Defaults to ambient temperature",
+      "source_ref": "SAE J1939 SPN 172"
+    },
+    {
+      "code": "2420",
+      "description": "Turbocharger 1 VGT Actuator Position — Data Erratic",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "103",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Clean VGT actuator; check for binding vanes; replace actuator assembly",
+      "derate_behavior": "Power derate 25%; fixed geometry fallback",
+      "source_ref": "SAE J1939 SPN 103"
+    },
+    {
+      "code": "2421",
+      "description": "Turbocharger 1 VGT Actuator — Current Below Normal",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "5016",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check VGT actuator wiring for open circuit; replace actuator",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 5016"
+    },
+    {
+      "code": "2422",
+      "description": "Turbocharger 1 VGT Actuator — Current Above Normal",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "5016",
+      "fmi": "6",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check VGT actuator wiring for short to ground; replace actuator",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 5016"
+    },
+    {
+      "code": "2423",
+      "description": "Turbocharger 1 Turbine Inlet Temperature — Above Normal",
+      "severity": "critical",
+      "system": "turbocharger",
+      "spn": "173",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "X15",
+        "QSX"
+      ],
+      "recommended_action": "Reduce load; check EGT sensor; inspect for abnormal combustion (late injection timing)",
+      "derate_behavior": "Power derate 40%; fuel injection timing retarded",
+      "source_ref": "SAE J1939 SPN 173 FMI 0"
+    },
+    {
+      "code": "2424",
+      "description": "Turbocharger 1 Turbine Outlet Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "2433",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check DOC and DPF for restriction; inspect EGT sensors",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "SAE J1939 SPN 2433"
+    },
+    {
+      "code": "2430",
+      "description": "Turbocharger 1 Compressor Outlet Pressure — Below Normal",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "102",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15"
+      ],
+      "recommended_action": "Inspect turbocharger compressor for blade damage; check for boost leaks; inspect VGT operation",
+      "derate_behavior": "Power derate 25–40%",
+      "source_ref": "SAE J1939 SPN 102"
+    },
+    {
+      "code": "2431",
+      "description": "Turbocharger 1 Speed Too Low",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "103",
+      "fmi": "1",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check for turbine damage; inspect exhaust restriction; check VGT for stuck vanes",
+      "derate_behavior": "Power derate 30%",
+      "source_ref": "SAE J1939 SPN 103 FMI 1"
+    },
+    {
+      "code": "2432",
+      "description": "Turbocharger 1 Speed Too High",
+      "severity": "critical",
+      "system": "turbocharger",
+      "spn": "103",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check for stuck open VGT vanes; inspect boost control; reduce load immediately",
+      "derate_behavior": "Immediate power derate 50%; possible shutdown",
+      "source_ref": "SAE J1939 SPN 103 FMI 0"
+    },
+    {
+      "code": "779",
+      "description": "Intake Valve Actuation System Oil Pressure — Low",
+      "severity": "moderate",
+      "system": "valvetrain",
+      "spn": "1239",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check engine oil level; inspect IVA system filter; check IVA oil control valve",
+      "derate_behavior": "Power derate 25%; VVA system disabled",
+      "source_ref": "SAE J1939 SPN 1239"
+    },
+    {
+      "code": "780",
+      "description": "Intake Valve Actuation System Oil Pressure — High",
+      "severity": "moderate",
+      "system": "valvetrain",
+      "spn": "1239",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check IVA oil control valve; inspect relief valve; check for oil contamination",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "SAE J1939 SPN 1239"
+    },
+    {
+      "code": "1893",
+      "description": "Engine Compression Braking High Speed — Circuit Fault",
+      "severity": "low",
+      "system": "valvetrain",
+      "spn": "2899",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check Jake brake wiring; inspect solenoid; test engine brake operation",
+      "derate_behavior": "No engine brake; no power derate",
+      "source_ref": "Cummins ISX Engine Brake System"
+    },
+    {
+      "code": "1894",
+      "description": "Engine Compression Braking Low Speed — Circuit Fault",
+      "severity": "low",
+      "system": "valvetrain",
+      "spn": "2900",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check Jake brake low-speed wiring; inspect solenoid",
+      "derate_behavior": "No low-speed engine brake",
+      "source_ref": "Cummins ISX Engine Brake System"
+    },
+    {
+      "code": "5548",
+      "description": "Engine Protection Shutdown — Imminent (Multiple Systems)",
+      "severity": "critical",
+      "system": "ECM",
+      "spn": "1569",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9",
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Stop engine immediately; diagnose all active fault codes; do not restart until root cause identified",
+      "derate_behavior": "Engine shutdown",
+      "source_ref": "SAE J1939 SPN 1569 — Engine Protection"
+    },
+    {
+      "code": "5006",
+      "description": "Engine Coolant Thermostat — Below Normal Operating Temperature",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "21",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check thermostat operation; engine may be running cold indicating stuck-open thermostat",
+      "derate_behavior": "No power derate; increased fuel consumption",
+      "source_ref": "SAE J1939 SPN 110 FMI 21"
+    },
+    {
+      "code": "5007",
+      "description": "Engine Coolant Thermostat — Stuck Open",
+      "severity": "moderate",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "7",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Replace thermostat; verify new thermostat opens at specified temperature",
+      "derate_behavior": "No power derate; emissions and efficiency degraded",
+      "source_ref": "SAE J1939 SPN 110 FMI 7"
+    },
+    {
+      "code": "1117",
+      "description": "Engine Coolant Temperature Sensor 2 — Voltage Above Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "1134",
+      "fmi": "3",
+      "engine_family": [
+        "ISB",
+        "B6.7"
+      ],
+      "recommended_action": "Check secondary ECT sensor wiring; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "Cummins ISB Service Manual"
+    },
+    {
+      "code": "1118",
+      "description": "Engine Coolant Temperature Sensor 2 — Voltage Below Normal",
+      "severity": "low",
+      "system": "cooling",
+      "spn": "1134",
+      "fmi": "4",
+      "engine_family": [
+        "ISB",
+        "B6.7"
+      ],
+      "recommended_action": "Check secondary ECT sensor wiring for open; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "Cummins ISB Service Manual"
+    },
+    {
+      "code": "1119",
+      "description": "Fuel Temperature Sensor Circuit — Voltage Above Normal",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "174",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "B6.7"
+      ],
+      "recommended_action": "Check fuel temperature sensor wiring; replace sensor",
+      "derate_behavior": "Engine uses default fuel temperature; no immediate derate",
+      "source_ref": "SAE J1939 SPN 174"
+    },
+    {
+      "code": "1120",
+      "description": "Fuel Temperature Sensor Circuit — Voltage Below Normal",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "174",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "B6.7"
+      ],
+      "recommended_action": "Check fuel temperature sensor wiring for open; replace sensor",
+      "derate_behavior": "Engine uses default fuel temperature",
+      "source_ref": "SAE J1939 SPN 174"
+    },
+    {
+      "code": "1121",
+      "description": "Fuel Temperature High — Warning Level",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "174",
+      "fmi": "15",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check for adequate fuel cooling (return line); inspect for excessive recirculation; check fuel supply temperature",
+      "derate_behavior": "Power derate 15%",
+      "source_ref": "SAE J1939 SPN 174 FMI 15"
+    },
+    {
+      "code": "3101",
+      "description": "Cylinder 1 Exhaust Port Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "4168",
+      "fmi": "16",
+      "engine_family": [
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Check cylinder 1 injector; perform cylinder balance test; inspect for misfires",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "Cummins QSK Service Manual"
+    },
+    {
+      "code": "3102",
+      "description": "Cylinder 2 Exhaust Port Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "4169",
+      "fmi": "16",
+      "engine_family": [
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Check cylinder 2 injector; perform cylinder balance test",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "Cummins QSK Service Manual"
+    },
+    {
+      "code": "3110",
+      "description": "Crankcase Pressure — Above Normal",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "101",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Check crankcase breather for restriction; inspect for blow-by (worn rings); check crankcase ventilation system",
+      "derate_behavior": "Power derate 25%; possible oil leak at seals",
+      "source_ref": "SAE J1939 SPN 101"
+    },
+    {
+      "code": "3111",
+      "description": "Crankcase Pressure Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "lubrication",
+      "spn": "101",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check crankcase pressure sensor wiring; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 101"
+    },
+    {
+      "code": "3112",
+      "description": "Crankcase Pressure Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "lubrication",
+      "spn": "101",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check crankcase pressure sensor wiring for open; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 101"
+    },
+    {
+      "code": "1677",
+      "description": "Injector Trim File Not Programmed — Cylinder 1",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "651",
+      "fmi": "14",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Program injector trim codes using Cummins INSITE after injector replacement",
+      "derate_behavior": "No power derate; fuel balance slightly degraded",
+      "source_ref": "Cummins INSITE Programming Guide"
+    },
+    {
+      "code": "1678",
+      "description": "Injector Trim File Not Programmed — Cylinder 2",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "652",
+      "fmi": "14",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Program injector trim codes using Cummins INSITE after injector replacement",
+      "derate_behavior": "No power derate",
+      "source_ref": "Cummins INSITE Programming Guide"
+    },
+    {
+      "code": "1679",
+      "description": "Injector Trim File Not Programmed — Cylinder 3",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "653",
+      "fmi": "14",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Program injector trim codes using Cummins INSITE",
+      "derate_behavior": "No power derate",
+      "source_ref": "Cummins INSITE Programming Guide"
+    },
+    {
+      "code": "1680",
+      "description": "Injector Trim File Not Programmed — Cylinder 4",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "654",
+      "fmi": "14",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Program injector trim codes using Cummins INSITE",
+      "derate_behavior": "No power derate",
+      "source_ref": "Cummins INSITE Programming Guide"
+    },
+    {
+      "code": "3251",
+      "description": "Aftertreatment 1 DPF Differential Pressure Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3251",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DPF delta-P sensor wiring; inspect sensor ports for blockage",
+      "derate_behavior": "Regen control degraded; possible inhibit",
+      "source_ref": "SAE J1939 SPN 3251"
+    },
+    {
+      "code": "3252",
+      "description": "Aftertreatment 1 DPF Differential Pressure Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3251",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DPF delta-P sensor wiring for open; replace sensor",
+      "derate_behavior": "Regen control degraded",
+      "source_ref": "SAE J1939 SPN 3251"
+    },
+    {
+      "code": "3720",
+      "description": "Aftertreatment DPF Active Regeneration — Too Frequent",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3720",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Investigate root cause of excess soot: check injector balance, EGR function, check for oil consumption",
+      "derate_behavior": "No immediate derate; indicates underlying issue",
+      "source_ref": "SAE J1939 SPN 3720"
+    },
+    {
+      "code": "3721",
+      "description": "Aftertreatment DPF Passive Regeneration — Insufficient",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3721",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check exhaust temperature profile; verify drive cycle includes sufficient highway operation; check DOC efficiency",
+      "derate_behavior": "No derate; DPF soot accumulates faster",
+      "source_ref": "SAE J1939 SPN 3721"
+    },
+    {
+      "code": "4111",
+      "description": "Aftertreatment SCR Catalyst — Below Normal Efficiency",
+      "severity": "critical",
+      "system": "aftertreatment",
+      "spn": "3563",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Check for catalyst poisoning (sulfur, silicone); inspect DEF quality; may require catalyst replacement",
+      "derate_behavior": "Speed inducement: 5 mph limit after 10 hours",
+      "source_ref": "SAE J1939 SPN 3563"
+    },
+    {
+      "code": "4112",
+      "description": "Aftertreatment SCR Catalyst Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3246",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Reduce engine load; check for over-dosing of DEF; inspect for exothermic reaction in catalyst",
+      "derate_behavior": "Power derate 25%",
+      "source_ref": "SAE J1939 SPN 3246"
+    },
+    {
+      "code": "4360",
+      "description": "DEF Tank Heater — Open Circuit",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3032",
+      "fmi": "5",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DEF heater wiring; test heater element resistance; replace heater element",
+      "derate_behavior": "No derate; DEF may freeze in cold weather",
+      "source_ref": "SAE J1939 SPN 3032"
+    },
+    {
+      "code": "4361",
+      "description": "DEF Tank Heater — Short Circuit",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3032",
+      "fmi": "6",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check DEF heater wiring for short to ground; replace heater element",
+      "derate_behavior": "No derate",
+      "source_ref": "SAE J1939 SPN 3032"
+    },
+    {
+      "code": "543",
+      "description": "EGR Cooler Outlet Temperature Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "412",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check EGR cooler outlet temp sensor wiring; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 412"
+    },
+    {
+      "code": "544",
+      "description": "EGR Cooler Outlet Temperature Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "412",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check EGR cooler outlet temp sensor wiring for open; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 412"
+    },
+    {
+      "code": "545",
+      "description": "EGR Cooler Outlet Temperature — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "412",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR cooler for internal leak; inspect coolant flow through EGR cooler; check for coolant contamination",
+      "derate_behavior": "EGR disabled; power derate 20%",
+      "source_ref": "SAE J1939 SPN 412 FMI 16"
+    },
+    {
+      "code": "2010",
+      "description": "Engine Exhaust Gas Recirculation (EGR) Mass Flow — Erratic",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2659",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR mass flow sensor; inspect EGR passages for restriction; check delta-P sensor",
+      "derate_behavior": "Power derate 25%; EGR control degraded",
+      "source_ref": "SAE J1939 SPN 2659"
+    },
+    {
+      "code": "2011",
+      "description": "Engine EGR Mass Flow Rate — Below Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2659",
+      "fmi": "17",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR flow passages for carbon restriction; inspect EGR cooler; check EGR valve operation",
+      "derate_behavior": "Power derate 20%; increased NOx",
+      "source_ref": "SAE J1939 SPN 2659"
+    },
+    {
+      "code": "2012",
+      "description": "Engine EGR Mass Flow Rate — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "2659",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check EGR valve for stuck open; inspect EGR control system",
+      "derate_behavior": "Power derate 20%; rough idle",
+      "source_ref": "SAE J1939 SPN 2659"
+    },
+    {
+      "code": "1696",
+      "description": "Compressor Discharge Temperature — Above Normal Warning",
+      "severity": "moderate",
+      "system": "turbocharger",
+      "spn": "1127",
+      "fmi": "15",
+      "engine_family": [
+        "ISL",
+        "L9"
+      ],
+      "recommended_action": "Check charge air cooler for restriction; inspect intercooler tubes for damage",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "Cummins ISL/L9 Service Manual"
+    },
+    {
+      "code": "1697",
+      "description": "Compressor Discharge Temperature — Above Normal Severe",
+      "severity": "critical",
+      "system": "turbocharger",
+      "spn": "1127",
+      "fmi": "16",
+      "engine_family": [
+        "ISL",
+        "L9"
+      ],
+      "recommended_action": "Stop vehicle; check for charge air cooler leak or damage; inspect compressor outlet piping",
+      "derate_behavior": "Power derate 50%",
+      "source_ref": "Cummins ISL/L9 Service Manual"
+    },
+    {
+      "code": "598",
+      "description": "Engine Has Low Voltage During Cranking",
+      "severity": "moderate",
+      "system": "electrical",
+      "spn": "168",
+      "fmi": "18",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Test battery under load; check battery cables and connections; test starter current draw",
+      "derate_behavior": "No derate; may cause hard starting",
+      "source_ref": "SAE J1939 SPN 168"
+    },
+    {
+      "code": "599",
+      "description": "Keyswitch Battery Voltage — Above Normal",
+      "severity": "low",
+      "system": "electrical",
+      "spn": "158",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check charging system voltage regulator; test alternator output",
+      "derate_behavior": "No derate",
+      "source_ref": "SAE J1939 SPN 158"
+    },
+    {
+      "code": "612",
+      "description": "Multiple Unit Synchronization — Lost Communication",
+      "severity": "low",
+      "system": "electrical",
+      "spn": "639",
+      "fmi": "9",
+      "engine_family": [
+        "QSK",
+        "QSX"
+      ],
+      "recommended_action": "Check multi-unit synchronization wiring; verify master/slave configuration in generator set",
+      "derate_behavior": "Units revert to independent control; load sharing degraded",
+      "source_ref": "Cummins Generator Set Technical Manual"
+    },
+    {
+      "code": "2000",
+      "description": "Exhaust Back Pressure — Above Normal",
+      "severity": "moderate",
+      "system": "aftertreatment",
+      "spn": "3480",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7"
+      ],
+      "recommended_action": "Check exhaust system for restriction; inspect DPF condition; check for collapsed flexible exhaust section",
+      "derate_behavior": "Power derate 20%",
+      "source_ref": "SAE J1939 SPN 3480"
+    },
+    {
+      "code": "2001",
+      "description": "Exhaust Back Pressure Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3480",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check EBP sensor wiring for short to 5V; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 3480"
+    },
+    {
+      "code": "2002",
+      "description": "Exhaust Back Pressure Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "aftertreatment",
+      "spn": "3480",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check EBP sensor wiring for open; replace sensor",
+      "derate_behavior": "No immediate derate",
+      "source_ref": "SAE J1939 SPN 3480"
+    },
+    {
+      "code": "2100",
+      "description": "Ambient Air Temperature Sensor — Voltage Above Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "171",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check AAT sensor wiring; replace sensor",
+      "derate_behavior": "Engine uses assumed 25°C ambient; slight fuel correction impact",
+      "source_ref": "SAE J1939 SPN 171"
+    },
+    {
+      "code": "2101",
+      "description": "Ambient Air Temperature Sensor — Voltage Below Normal",
+      "severity": "low",
+      "system": "intake",
+      "spn": "171",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check AAT sensor wiring for open; replace sensor",
+      "derate_behavior": "Engine uses assumed 25°C ambient",
+      "source_ref": "SAE J1939 SPN 171"
+    },
+    {
+      "code": "2200",
+      "description": "Fuel Water Separator — Water Detected (Warning)",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "97",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Drain fuel water separator immediately; inspect fuel tank for water contamination",
+      "derate_behavior": "No immediate derate; injector damage risk if ignored",
+      "source_ref": "SAE J1939 SPN 97"
+    },
+    {
+      "code": "2201",
+      "description": "Fuel Water Separator — Water Level Sensor Circuit Fault",
+      "severity": "low",
+      "system": "fuel",
+      "spn": "97",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check FWS sensor wiring; replace sensor",
+      "derate_behavior": "No derate; water not monitored",
+      "source_ref": "SAE J1939 SPN 97"
+    },
+    {
+      "code": "2300",
+      "description": "Idle Shutdown — Engine Idle Time Exceeded",
+      "severity": "low",
+      "system": "ECM",
+      "spn": "1071",
+      "fmi": "31",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Normal programmed idle shutdown; verify idle shutdown timer settings in ECM",
+      "derate_behavior": "Engine shuts down after programmed idle time",
+      "source_ref": "Cummins ECM Idle Shutdown Feature"
+    },
+    {
+      "code": "2301",
+      "description": "PTO Engine Speed — Above Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "187",
+      "fmi": "16",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check PTO speed control settings; inspect PTO actuator; verify PTO governor settings",
+      "derate_behavior": "PTO disabled",
+      "source_ref": "SAE J1939 SPN 187"
+    },
+    {
+      "code": "3698",
+      "description": "Common Rail Fuel Pressure — Stuck High After Key Off",
+      "severity": "moderate",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "7",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Check high-pressure fuel pump check valve; inspect pressure relief valve; check HPP inlet metering valve",
+      "derate_behavior": "Hard starting when hot; potential injector damage",
+      "source_ref": "Cummins ISX15 Fuel System Bulletin"
+    },
+    {
+      "code": "3699",
+      "description": "Fuel High Pressure Rail — Excessive Leakage",
+      "severity": "critical",
+      "system": "fuel",
+      "spn": "157",
+      "fmi": "11",
+      "engine_family": [
+        "ISX",
+        "X15"
+      ],
+      "recommended_action": "Perform high-pressure leak test; check injector return flow; inspect HP fuel pump",
+      "derate_behavior": "Power derate 50%; engine may not sustain load",
+      "source_ref": "Cummins ISX15 Service Manual"
+    },
+    {
+      "code": "4001",
+      "description": "Engine Protection — High Coolant Temperature Derate",
+      "severity": "critical",
+      "system": "cooling",
+      "spn": "110",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Reduce load; check coolant system immediately; shut down if temperature continues rising",
+      "derate_behavior": "Power derate to 60%; shutdown if temp exceeds threshold",
+      "source_ref": "SAE J1939 SPN 110 FMI 0"
+    },
+    {
+      "code": "4002",
+      "description": "Engine Protection — Low Oil Pressure Derate",
+      "severity": "critical",
+      "system": "lubrication",
+      "spn": "100",
+      "fmi": "0",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15",
+        "B6.7",
+        "L9"
+      ],
+      "recommended_action": "Stop engine immediately; check oil level; if OK, diagnose oil pressure system",
+      "derate_behavior": "Power derate to 60%; shutdown imminent",
+      "source_ref": "SAE J1939 SPN 100 FMI 0"
+    },
+    {
+      "code": "4500",
+      "description": "X15 Cylinder Head Temperature — Above Normal",
+      "severity": "critical",
+      "system": "cooling",
+      "spn": "1636",
+      "fmi": "16",
+      "engine_family": [
+        "X15"
+      ],
+      "recommended_action": "Check for coolant flow restriction to head; inspect head gasket; check water pump output",
+      "derate_behavior": "Power derate 50%; shutdown protection active",
+      "source_ref": "Cummins X15 Service Manual"
+    },
+    {
+      "code": "4501",
+      "description": "X15 Smart Torque Management — Overload Event",
+      "severity": "moderate",
+      "system": "ECM",
+      "spn": "5837",
+      "fmi": "31",
+      "engine_family": [
+        "X15"
+      ],
+      "recommended_action": "Check vehicle vocation settings; verify Smart Torque calibration; check transmission interface",
+      "derate_behavior": "Torque limited to protect drivetrain",
+      "source_ref": "Cummins X15 SmartTorque2 Bulletin"
+    },
+    {
+      "code": "636",
+      "description": "Engine Camshaft Speed Sensor — Erratic Signal",
+      "severity": "moderate",
+      "system": "speed_sensor",
+      "spn": "636",
+      "fmi": "2",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL",
+        "X15"
+      ],
+      "recommended_action": "Check cam sensor air gap and reluctor wheel; inspect wiring; replace sensor",
+      "derate_behavior": "Power derate 25%; may affect injection timing",
+      "source_ref": "SAE J1939 SPN 636"
+    },
+    {
+      "code": "687",
+      "description": "Remote Throttle Position Sensor — Voltage Above Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "1717",
+      "fmi": "3",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check remote throttle sensor wiring for short to 5V; replace sensor",
+      "derate_behavior": "Remote throttle disabled; returns to local throttle control",
+      "source_ref": "SAE J1939 SPN 1717"
+    },
+    {
+      "code": "688",
+      "description": "Remote Throttle Position Sensor — Voltage Below Normal",
+      "severity": "moderate",
+      "system": "throttle",
+      "spn": "1717",
+      "fmi": "4",
+      "engine_family": [
+        "ISX",
+        "ISB",
+        "ISL"
+      ],
+      "recommended_action": "Check remote throttle sensor wiring for open; replace sensor",
+      "derate_behavior": "Remote throttle disabled",
+      "source_ref": "SAE J1939 SPN 1717"
+    }
   ]
 }

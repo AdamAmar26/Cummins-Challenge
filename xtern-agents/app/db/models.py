@@ -48,6 +48,15 @@ class ServiceTicket(Base):
     evidence_json = Column(Text, default="{}")
 
     offline_created = Column(Boolean, default=False)
+    connectivity_status = Column(String, nullable=True)
+
+    # Extended fields for telematics and predictive maintenance
+    equipment_id = Column(String, index=True, nullable=True)
+    source = Column(String, default="manual", nullable=True)  # manual | telematics | api
+
+    # Triage outputs cached for analytics and memory service
+    triage_risk_level = Column(String, nullable=True)
+    triage_confidence = Column(Float, nullable=True)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), nullable=True)
