@@ -1894,7 +1894,7 @@ async def _workflow_background(ticket_dict: dict, workflow_started_iso: str) -> 
         ticket = Ticket(**ticket_dict)
         workflow_started = datetime.fromisoformat(workflow_started_iso.replace("Z", "+00:00"))
         await _execute_workflow_agents(db, ticket, workflow_started)
-    except Exception as exc:
+    except Exception:
         import traceback
         traceback.print_exc()
     finally:
