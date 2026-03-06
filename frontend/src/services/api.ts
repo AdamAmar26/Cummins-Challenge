@@ -49,7 +49,7 @@ api.interceptors.response.use(
     if (!error.response) {
       // Network error / connection refused — backend is not running
       const friendly = new Error(
-        'Cannot reach the backend. Make sure START_BACKEND.ps1 is running at http://localhost:8000.'
+        'Cannot reach the backend. Make sure the backend server is running at http://localhost:8000.'
       )
       ;(friendly as Error & { isBackendOffline: boolean }).isBackendOffline = true
       return Promise.reject(friendly)

@@ -83,7 +83,7 @@ export default defineConfig({
       // Covers: health, tickets, approval, logs, kpis, sync,
       //         workflow (POST /workflow/run), workflows (GET /workflows/{id}/...),
       //         agent, analytics, knowledge, frontend-errors, demo, admin
-      '^/(health|tickets|approval|logs|kpis|sync|workflow|workflows|agent|analytics|knowledge|frontend-errors|demo|admin)': {
+      '^/(health|tickets|approval|logs|kpis|sync|workflow|workflows|agent|analytics|knowledge|frontend-errors|demo|admin|stats|analyze-image|ingest)': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },

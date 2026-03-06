@@ -75,7 +75,7 @@ describe('EscalationQueue', () => {
 
     renderWithProviders(<EscalationQueue />, '/supervisor/escalations')
 
-    expect(await screen.findByText('High Risk')).toBeInTheDocument()
+    expect(await screen.findByText('Stop Now')).toBeInTheDocument()
     expect(await screen.findByText('Engine overheating')).toBeInTheDocument()
     expect(await screen.findByText(/1 pending approval/)).toBeInTheDocument()
   })
