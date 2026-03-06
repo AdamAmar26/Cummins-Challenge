@@ -18,7 +18,7 @@ export function OfflineIndicator() {
       role="status"
       aria-live="polite"
       aria-label={label}
-      className="fixed left-3 right-3 top-3 z-50"
+      className="fixed left-3 right-3 top-16 z-50"
     >
       <Alert
         className={cn(
