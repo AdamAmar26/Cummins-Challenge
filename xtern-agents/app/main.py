@@ -140,27 +140,48 @@ app.add_middleware(
 )
 
 
+# Allowed public origins that may access this local backend (PNA requires exact origin, not *).
+PNA_ALLOWED_ORIGINS = [
+    "https://xtern-cummins-challenge.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+
+def _pna_allow_origin(origin: str | None) -> str | None:
+    if not origin:
+        return None
+    origin_clean = origin.rstrip("/")
+    for allowed in PNA_ALLOWED_ORIGINS:
+        if origin_clean == allowed.rstrip("/"):
+            return origin
+    if ".vercel.app" in origin_clean:
+        return origin
+    return None
+
+
 class PrivateNetworkAccessMiddleware(BaseHTTPMiddleware):
-    """Handle Chrome's Private Network Access (PNA) preflight requests.
+    """Handle Chrome's Private Network Access (PNA) preflight for loopback.
 
     When an HTTPS page (e.g. Vercel) fetches http://localhost, Chrome sends an
     OPTIONS preflight with Access-Control-Request-Private-Network: true.
-    The server must echo Access-Control-Allow-Private-Network: true or Chrome
-    blocks the request silently.
+    The response MUST use 204 No Content and Access-Control-Allow-Private-Network: true.
+    Access-Control-Allow-Origin MUST be the exact origin (not *).
     """
 
     async def dispatch(self, request: Request, call_next):
-        if (
-            request.method == "OPTIONS"
-            and request.headers.get("access-control-request-private-network") == "true"
-        ):
+        origin = request.headers.get("origin")
+        pna_requested = request.headers.get("access-control-request-private-network", "").strip().lower() == "true"
+
+        if request.method == "OPTIONS" and pna_requested:
+            allow_origin = _pna_allow_origin(origin) or origin or "https://xtern-cummins-challenge.vercel.app"
             return Response(
-                status_code=200,
+                status_code=204,
                 headers={
-                    "Access-Control-Allow-Origin": request.headers.get("origin", "*"),
+                    "Access-Control-Allow-Origin": allow_origin,
                     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
                     "Access-Control-Allow-Headers": request.headers.get(
-                        "access-control-request-headers", "*"
+                        "access-control-request-headers", "content-type,authorization"
                     ),
                     "Access-Control-Allow-Private-Network": "true",
                     "Access-Control-Max-Age": "86400",
@@ -168,6 +189,8 @@ class PrivateNetworkAccessMiddleware(BaseHTTPMiddleware):
             )
 
         response = await call_next(request)
+        if origin and _pna_allow_origin(origin):
+            response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Private-Network"] = "true"
         return response
 
