@@ -60,7 +60,7 @@ def generate_vision(
     prompt: str,
     image_base64: str,
     temperature: float = 0.2,
-    num_predict: int = 512,
+    num_predict: int = 1024,
 ) -> str:
     """
     Calls Ollama /api/chat with a vision model (e.g. llava) and a base64 image.

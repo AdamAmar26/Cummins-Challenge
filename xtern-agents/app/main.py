@@ -9,9 +9,10 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from pydantic import BaseModel
 from sqlalchemy import desc, func
 from sqlalchemy.exc import IntegrityError
@@ -137,6 +138,41 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+class PrivateNetworkAccessMiddleware(BaseHTTPMiddleware):
+    """Handle Chrome's Private Network Access (PNA) preflight requests.
+
+    When an HTTPS page (e.g. Vercel) fetches http://localhost, Chrome sends an
+    OPTIONS preflight with Access-Control-Request-Private-Network: true.
+    The server must echo Access-Control-Allow-Private-Network: true or Chrome
+    blocks the request silently.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        if (
+            request.method == "OPTIONS"
+            and request.headers.get("access-control-request-private-network") == "true"
+        ):
+            return Response(
+                status_code=200,
+                headers={
+                    "Access-Control-Allow-Origin": request.headers.get("origin", "*"),
+                    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+                    "Access-Control-Allow-Headers": request.headers.get(
+                        "access-control-request-headers", "*"
+                    ),
+                    "Access-Control-Allow-Private-Network": "true",
+                    "Access-Control-Max-Age": "86400",
+                },
+            )
+
+        response = await call_next(request)
+        response.headers["Access-Control-Allow-Private-Network"] = "true"
+        return response
+
+
+app.add_middleware(PrivateNetworkAccessMiddleware)
 
 
 def get_db():
@@ -2077,14 +2113,39 @@ MOCK_IMAGE_ANALYSIS = ImageAnalysisResponse(
 )
 
 VISION_PROMPT = (
-    "You are a Cummins diesel engine field service assistant. "
-    "Analyze this image from a technician in the field. Identify: "
-    "1) What the image shows (gauge, dashboard, engine bay, error screen, etc.) "
-    "2) Any visible fault codes, error messages, or abnormal readings "
-    "3) Severity assessment. "
-    "Return ONLY valid JSON with these keys: "
-    '{"description": "...", "detected_codes": ["code1"], "severity_hint": "low|medium|high|critical"}'
+    "You are a Cummins diesel engine field service assistant.\n"
+    "Analyze this image from a technician in the field.\n\n"
+    "Describe what you see: gauge, dashboard, engine bay, error screen, warning light, etc.\n"
+    "List any visible fault codes, error numbers, or abnormal readings.\n"
+    "Assess severity: low, medium, high, or critical.\n\n"
+    "Respond with ONLY a JSON object, no other text:\n"
+    '{"description": "...", "detected_codes": ["111", "151"], "severity_hint": "critical"}'
 )
+
+import re as _re
+
+_FAULT_CODE_RE = _re.compile(r"\b(\d{2,4})\b")
+_SEVERITY_KEYWORDS = {
+    "critical": ["critical", "danger", "emergency", "red zone", "stop", "shut down", "overheating"],
+    "high": ["high", "warning", "severe", "alarm", "exceed"],
+    "medium": ["medium", "moderate", "caution", "elevated"],
+    "low": ["low", "normal", "minor", "info"],
+}
+
+
+def _extract_severity(text: str) -> str:
+    lower = text.lower()
+    for level in ("critical", "high", "medium", "low"):
+        if any(kw in lower for kw in _SEVERITY_KEYWORDS[level]):
+            return level
+    return "medium"
+
+
+def _extract_codes_from_text(text: str) -> list[str]:
+    """Pull plausible Cummins/J1939 fault codes (2-4 digit numbers) from freeform text."""
+    candidates = _FAULT_CODE_RE.findall(text)
+    # Filter to codes in ranges that Cummins/J1939 actually uses (roughly 100-9999)
+    return [c for c in dict.fromkeys(candidates) if 100 <= int(c) <= 9999]
 
 
 @app.post("/analyze-image", response_model=ImageAnalysisResponse)
@@ -2101,19 +2162,26 @@ def analyze_image(req: ImageAnalysisRequest):
 
     try:
         raw = generate_vision(prompt=prompt, image_base64=req.image_base64)
+
+        # Try JSON parse first (model cooperated)
         try:
-            parsed = _json.loads(raw)
+            # LLaVA sometimes wraps JSON in markdown fences
+            cleaned = raw.strip()
+            if cleaned.startswith("```"):
+                cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+            parsed = _json.loads(cleaned)
             return ImageAnalysisResponse(
-                description=parsed.get("description", raw[:500]),
+                description=parsed.get("description", raw[:800]),
                 detected_codes=parsed.get("detected_codes", []),
                 severity_hint=parsed.get("severity_hint", "medium"),
                 is_mock=False,
             )
-        except _json.JSONDecodeError:
+        except (_json.JSONDecodeError, ValueError):
+            # Freeform text response — extract what we can
             return ImageAnalysisResponse(
-                description=raw[:500],
-                detected_codes=[],
-                severity_hint="medium",
+                description=raw[:800],
+                detected_codes=_extract_codes_from_text(raw),
+                severity_hint=_extract_severity(raw),
                 is_mock=False,
             )
     except OllamaError:
