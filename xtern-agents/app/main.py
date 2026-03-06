@@ -137,6 +137,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_private_network=True,
 )
 
 
@@ -164,17 +165,23 @@ class PrivateNetworkAccessMiddleware(BaseHTTPMiddleware):
     """Handle Chrome's Private Network Access (PNA) preflight for loopback.
 
     When an HTTPS page (e.g. Vercel) fetches http://localhost, Chrome sends an
-    OPTIONS preflight with Access-Control-Request-Private-Network: true.
-    The response MUST use 204 No Content and Access-Control-Allow-Private-Network: true.
-    Access-Control-Allow-Origin MUST be the exact origin (not *).
+    OPTIONS preflight. The response MUST use 204, exact Origin (not *), and
+    Access-Control-Allow-Private-Network: true. We handle ALL OPTIONS from
+    allowed origins so we respond before CORSMiddleware (which would return * or 400).
     """
 
     async def dispatch(self, request: Request, call_next):
         origin = request.headers.get("origin")
-        pna_requested = request.headers.get("access-control-request-private-network", "").strip().lower() == "true"
+        is_preflight = (
+            request.method == "OPTIONS"
+            and (
+                request.headers.get("access-control-request-method")
+                or (request.headers.get("access-control-request-private-network") or "").strip().lower() == "true"
+            )
+        )
 
-        if request.method == "OPTIONS" and pna_requested:
-            allow_origin = _pna_allow_origin(origin) or origin or "https://xtern-cummins-challenge.vercel.app"
+        if is_preflight and origin and _pna_allow_origin(origin):
+            allow_origin = origin
             return Response(
                 status_code=204,
                 headers={
