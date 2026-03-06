@@ -25,6 +25,7 @@ Field technicians encounter critical engine failures in remote locations — min
 | **Offline-first PWA** | Full ticket creation without connectivity; IndexedDB sync on reconnect |
 | **Real-time WebSocket** | Supervisors receive live push alerts; field techs see approval updates instantly |
 | **Full audit trail** | Every agent decision logged with input, output, confidence, and human approver |
+| **AI Photo Evidence** | Technicians upload photos (gauges, error screens, engine bays) → LLaVA vision model identifies fault codes, readings, and severity in real time |
 
 All AI runs locally using **[Ollama](https://ollama.ai/)** (open-source) — no paid LLM APIs, no data sent to the cloud.
 
@@ -90,10 +91,12 @@ Open **PowerShell** and run:
 ```powershell
 ollama pull llama3
 ollama pull nomic-embed-text
+ollama pull llava
 ```
 
 - `llama3` = reasoning model used by Triage, Evidence, and Escalation agents
 - `nomic-embed-text` = embedding model for semantic vector search in the Knowledge Agent
+- `llava` = vision model for AI photo evidence analysis (gauges, error screens, engine bays)
 
 Verify Ollama is running: open `http://localhost:11434` in your browser — it should say `Ollama is running`.
 
@@ -116,6 +119,7 @@ REQUIRE_AUTH=false
 # Ollama
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3
+OLLAMA_VISION_MODEL=llava
 
 # Database (leave blank = SQLite; fill in for Supabase Postgres)
 DATABASE_URL=
@@ -256,6 +260,7 @@ cd xtern-agents
 - [Ollama](https://ollama.ai/) local inference server
 - `llama3` or `mistral` — Apache 2.0 licence
 - `nomic-embed-text` — MIT licence (embeddings for ChromaDB RAG)
+- `llava` — LLaVA 1.5 (vision model for photo evidence analysis)
 - ChromaDB — Apache 2.0 (vector store, with TF-IDF fallback)
 - Platt scaling (logistic regression confidence calibration)
 
@@ -367,6 +372,7 @@ Expected output:
 | `POST` | `/ingest/telematics` | Auto-create ticket from sensor alarm |
 | `POST` | `/agent/predictive` | Run Predictive Agent standalone |
 | `POST` | `/agent/cost-estimate` | Run Cost Estimation Agent standalone |
+| `POST` | `/analyze-image` | AI photo evidence analysis (LLaVA vision) |
 | `GET` | `/tickets` | List tickets (filter by status/priority) |
 | `POST` | `/tickets` | Create ticket |
 | `PATCH` | `/tickets/{id}` | Update status/evidence |
@@ -389,6 +395,7 @@ Interactive API docs: **http://localhost:8000/docs**
 | `llama3` (Meta) | Triage, Evidence, Escalation reasoning | Meta Community Licence ✅ |
 | `mistral` (Mistral AI) | Alternative reasoning model | Apache 2.0 ✅ |
 | `nomic-embed-text` | Semantic embeddings for RAG | Apache 2.0 ✅ |
+| `llava` (LLaVA 1.5) | Photo evidence analysis (vision) | LLaMA 2 Community ✅ |
 
 All models run **locally** via Ollama. No data is sent to any external service.
 

@@ -574,9 +574,26 @@ export default function NewTicket() {
   const handlePhotoSelect = useCallback((file: File) => {
     setImageFile(file)
     setImageAnalysis(null)
-    const reader = new FileReader()
-    reader.onload = () => setImagePreview(reader.result as string)
-    reader.readAsDataURL(file)
+    // LLaVA only accepts PNG/JPEG/GIF — browsers may provide WebP or other formats.
+    // Convert every image to JPEG via canvas so the vision model always gets a supported format.
+    const img = new Image()
+    img.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0)
+      const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.92)
+      setImagePreview(jpegDataUrl)
+      URL.revokeObjectURL(img.src)
+    }
+    img.onerror = () => {
+      // Fallback: use raw data URL if canvas conversion fails
+      const reader = new FileReader()
+      reader.onload = () => setImagePreview(reader.result as string)
+      reader.readAsDataURL(file)
+    }
+    img.src = URL.createObjectURL(file)
   }, [])
 
   const handlePhotoClear = useCallback(() => {
@@ -593,8 +610,7 @@ export default function NewTicket() {
       const base64 = imagePreview.replace(/^data:[^;]+;base64,/, '')
       const result = await analyzeImage({ image_base64: base64, context: issueText })
       setImageAnalysis(result)
-    } catch (err) {
-      console.error('[PhotoAnalyze] Vision API call failed:', err)
+    } catch {
       setImageAnalysis({
         description: 'Could not reach the AI vision service. Make sure the backend is running at localhost:8000 with LLaVA model available (ollama pull llava).',
         detected_codes: [],

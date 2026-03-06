@@ -2193,9 +2193,7 @@ def analyze_image(req: ImageAnalysisRequest):
     try:
         raw = generate_vision(prompt=prompt, image_base64=req.image_base64)
 
-        # Try JSON parse first (model cooperated)
         try:
-            # LLaVA sometimes wraps JSON in markdown fences
             cleaned = raw.strip()
             if cleaned.startswith("```"):
                 cleaned = cleaned.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
@@ -2207,7 +2205,6 @@ def analyze_image(req: ImageAnalysisRequest):
                 is_mock=False,
             )
         except (_json.JSONDecodeError, ValueError):
-            # Freeform text response — extract what we can
             return ImageAnalysisResponse(
                 description=raw[:800],
                 detected_codes=_extract_codes_from_text(raw),
