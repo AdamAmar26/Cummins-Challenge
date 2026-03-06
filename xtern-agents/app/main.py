@@ -2143,13 +2143,16 @@ MOCK_IMAGE_ANALYSIS = ImageAnalysisResponse(
 )
 
 VISION_PROMPT = (
-    "You are a Cummins diesel engine field service assistant.\n"
-    "Analyze this image from a technician in the field.\n\n"
-    "Describe what you see: gauge, dashboard, engine bay, error screen, warning light, etc.\n"
-    "List any visible fault codes, error numbers, or abnormal readings.\n"
-    "Assess severity: low, medium, high, or critical.\n\n"
+    "Look at this image carefully and describe exactly what you see.\n"
+    "This is from a diesel engine technician in the field.\n\n"
+    "Rules:\n"
+    "- Describe the ACTUAL objects visible: sensor, gauge, hose, wiring, dashboard, error screen, etc.\n"
+    "- ONLY list fault codes or error numbers if you can literally read them in the image. "
+    "If no codes are visible, use an empty list [].\n"
+    "- Assess severity based on what you actually see, not assumptions.\n"
+    "- If unsure, say so. Do NOT make up information.\n\n"
     "Respond with ONLY a JSON object, no other text:\n"
-    '{"description": "...", "detected_codes": ["111", "151"], "severity_hint": "critical"}'
+    '{"description": "what you actually see", "detected_codes": [], "severity_hint": "low"}'
 )
 
 import re as _re
