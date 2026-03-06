@@ -566,9 +566,9 @@ export default function TicketDetail() {
                   {/* Cost summary */}
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { label: 'Parts', value: `$${costEstimate.parts_cost_usd.toLocaleString()}` },
-                      { label: 'Labor', value: `$${costEstimate.labor_cost_usd.toLocaleString()}` },
-                      { label: 'Total', value: `$${costEstimate.total_estimated_cost_usd.toLocaleString()}`, highlight: true },
+                      { label: 'Parts', value: `$${(costEstimate.parts_cost_usd ?? 0).toLocaleString()}` },
+                      { label: 'Labor', value: `$${(costEstimate.labor_cost_usd ?? 0).toLocaleString()}` },
+                      { label: 'Total', value: `$${(costEstimate.total_estimated_cost_usd ?? 0).toLocaleString()}`, highlight: true },
                     ].map(item => (
                       <div key={item.label} className={cn(
                         'rounded-md p-2.5 text-center',
@@ -580,7 +580,7 @@ export default function TicketDetail() {
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {costEstimate.labor_hours_total.toFixed(1)} hrs labor @ ${costEstimate.labor_rate_per_hour}/hr
+                    {(costEstimate.labor_hours_total ?? 0).toFixed(1)} hrs labor @ ${costEstimate.labor_rate_per_hour ?? 125}/hr
                   </p>
                   {/* Parts list */}
                   {costEstimate.matched_parts.length > 0 && (
