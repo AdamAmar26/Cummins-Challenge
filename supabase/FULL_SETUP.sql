@@ -1,12 +1,12 @@
-﻿-- ================================================================
--- FULL SUPABASE SETUP â€” Run this ONCE in Supabase SQL Editor
+-- ================================================================
+-- FULL SUPABASE SETUP — â€” Run this ONCE in Supabase SQL Editor
 -- Supabase Project: iferxttshbljsxrkedpk
 -- ================================================================
 
 -- =============================================================================
--- CumminsTech AI â€” Supabase PostgreSQL Initial Schema
+-- CumminsTech AI — â€” Supabase PostgreSQL Initial Schema
 -- Supabase Project: flerstih8lpurkedpk.supabase.co
--- Run via: Supabase Dashboard â†’ SQL Editor â†’ New Query
+-- Run via: Supabase Dashboard → â†’ SQL Editor â†’ New Query
 -- =============================================================================
 
 -- â”€â”€â”€ Extensions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
