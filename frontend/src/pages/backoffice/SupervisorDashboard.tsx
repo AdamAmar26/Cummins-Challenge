@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  ListChecks, FileText, Activity, Bell, TrendingUp, AlertTriangle,
+  ListChecks, FileText, Activity, Bell, TrendingUp,
   CheckCircle, Clock3, Gauge, ShieldAlert, RefreshCw, LayoutDashboard, User, Trophy, Timer, BarChart3, Brain, Download,
+  ChevronDown, ChevronUp,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
@@ -96,6 +97,7 @@ export default function SupervisorDashboard() {
   const [liveAlerts, setLiveAlerts] = useState<WsEscalationMsg[]>([])
   const [liveEventCount, setLiveEventCount] = useState(0)
   const [notificationCount, setNotificationCount] = useState(0)
+  const [recentTicketsExpanded, setRecentTicketsExpanded] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -131,7 +133,11 @@ export default function SupervisorDashboard() {
     }
   })
 
-  const recentTickets = [...tickets].sort((a, b) => ticketFreshness(b) - ticketFreshness(a)).slice(0, 8)
+  const recentTickets = [...tickets].sort((a, b) => ticketFreshness(b) - ticketFreshness(a))
+  const INITIAL_RECENT_TICKETS = 3
+  const visibleRecentTickets = recentTicketsExpanded ? recentTickets : recentTickets.slice(0, INITIAL_RECENT_TICKETS)
+  const hasMoreRecent = recentTickets.length > INITIAL_RECENT_TICKETS
+  const hiddenRecentCount = recentTickets.length - INITIAL_RECENT_TICKETS
   const highRiskCount = tickets.filter(t => {
     try {
       const e = JSON.parse(t.evidence_json || '{}') as Record<string, unknown>
@@ -234,14 +240,88 @@ export default function SupervisorDashboard() {
           </Alert>
         )}
 
+        {/* Pending Approvals — review problems first */}
+        {pending.length > 0 && (
+          <Card className="border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                  <ListChecks className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                  Review Pending Approvals
+                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                    {pending.length}
+                  </Badge>
+                </CardTitle>
+                <Button size="sm" onClick={() => navigate('/supervisor/escalations')} className="gap-1.5 h-8">
+                  <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                  Review All
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground font-normal mt-1">
+                Tickets escalated for supervisor approval — approve, deny, or request more info.
+              </p>
+            </CardHeader>
+            <CardContent className="pt-0 space-y-2">
+              {pending.slice(0, 3).map(p => (
+                <button
+                  key={p.log.id}
+                  onClick={() => navigate('/supervisor/escalations')}
+                  className={cn(
+                    'w-full text-left rounded-md border border-amber-200 dark:border-amber-800 bg-white/50 dark:bg-amber-950/20 p-3 transition-colors',
+                    'hover:border-amber-400 hover:bg-amber-50 dark:hover:border-amber-700 dark:hover:bg-amber-950/50',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 cursor-pointer'
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-mono text-muted-foreground">{p.ticket?.ticket_id ?? p.log.ticket_id}</p>
+                      <p className="text-sm font-medium line-clamp-1 mt-0.5">{p.ticket?.issue_text ?? '(no description)'}</p>
+                      {p.ticket?.assigned_tech && (
+                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <User className="h-3 w-3" aria-hidden="true" />
+                          Submitted by <span className="font-medium text-foreground">{p.ticket.assigned_tech}</span>
+                        </p>
+                      )}
+                    </div>
+                    <FaultPriorityBadge riskLevel={(p.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
+                  </div>
+                </button>
+              ))}
+              {pending.length > 3 && (
+                <p className="text-xs text-center text-muted-foreground pt-1">
+                  +{pending.length - 3} more pending
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {pending.length === 0 && (
+          <Card className="border-emerald-200 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20">
+            <CardContent className="py-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+                <div>
+                  <p className="text-sm font-semibold">No pending approvals</p>
+                  <p className="text-xs text-muted-foreground">All escalated tickets have been reviewed.</p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => navigate('/supervisor/escalations')} className="gap-1.5 shrink-0 cursor-pointer">
+                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                View queue
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* KPI Cards */}
         {loading ? (
           <SkeletonKPI count={5} />
         ) : (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           {[
-            { label: 'Total Tickets', value: tickets.length, icon: FileText, trend: `+${createdToday} today`, colorClass: 'text-primary' },
             { label: 'Pending Approval', value: pending.length, icon: ShieldAlert, trend: `${escalationRate}% escalation rate`, colorClass: 'text-amber-600 dark:text-amber-400' },
+            { label: 'Total Tickets', value: tickets.length, icon: FileText, trend: `+${createdToday} today`, colorClass: 'text-primary' },
             { label: 'Avg Confidence', value: kpis ? `${kpis.avg_confidence_pct}%` : '--', icon: Gauge, trend: 'AI assessment', colorClass: 'text-sky-600 dark:text-sky-400' },
             { label: 'Resolved Today', value: resolvedToday, icon: CheckCircle, trend: `${kpis?.ftfr_estimate_pct ?? 0}% FTFR`, colorClass: 'text-emerald-600 dark:text-emerald-400' },
             { label: 'MTTR', value: kpis?.avg_resolution_hours != null ? `${kpis.avg_resolution_hours} hrs` : `${MOCK_MTTR_HOURS} hrs`, icon: Timer, trend: 'Avg resolution time', colorClass: 'text-violet-600 dark:text-violet-400' },
@@ -434,7 +514,7 @@ export default function SupervisorDashboard() {
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Recent Tickets</h2>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/supervisor/escalations')} className="text-xs gap-1">
+              <Button variant="ghost" size="sm" onClick={() => navigate('/supervisor/escalations')} className="text-xs gap-1 cursor-pointer">
                 <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
                 View Queue
               </Button>
@@ -448,7 +528,7 @@ export default function SupervisorDashboard() {
                   </CardContent>
                 </Card>
               )}
-              {recentTickets.map(t => (
+              {visibleRecentTickets.map(t => (
                 <button
                   key={t.ticket_id}
                   onClick={() => navigate(`/supervisor/ticket/${t.ticket_id}`)}
@@ -496,62 +576,30 @@ export default function SupervisorDashboard() {
                   </div>
                 </button>
               ))}
+              {hasMoreRecent && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setRecentTicketsExpanded(prev => !prev)}
+                  className="w-full mt-2 gap-1.5 text-muted-foreground cursor-pointer"
+                  aria-expanded={recentTicketsExpanded}
+                >
+                  {recentTicketsExpanded ? (
+                    <>
+                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      Show less
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      Show {hiddenRecentCount} more ticket{hiddenRecentCount !== 1 ? 's' : ''}
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           </section>
         </div>
-
-        {/* Pending approvals preview */}
-        {pending.length > 0 && (
-          <Card className="border-amber-300 dark:border-amber-700">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                  Pending Approvals
-                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
-                    {pending.length}
-                  </Badge>
-                </CardTitle>
-                <Button size="sm" onClick={() => navigate('/supervisor/escalations')} className="gap-1.5 h-8">
-                  <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                  Review All
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-0 space-y-2">
-              {pending.slice(0, 3).map(p => (
-                <button
-                  key={p.log.id}
-                  onClick={() => navigate('/supervisor/escalations')}
-                  className={cn(
-                    'w-full text-left rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/30 p-3 transition-colors',
-                    'hover:border-amber-400 hover:bg-amber-50 dark:hover:border-amber-700 dark:hover:bg-amber-950/50',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1'
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-mono text-muted-foreground">{p.ticket?.ticket_id ?? p.log.ticket_id}</p>
-                      <p className="text-sm font-medium line-clamp-1 mt-0.5">{p.ticket?.issue_text ?? '(no description)'}</p>
-                      {p.ticket?.assigned_tech && (
-                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-                          <User className="h-3 w-3" aria-hidden="true" />
-                          Submitted by <span className="font-medium text-foreground">{p.ticket.assigned_tech}</span>
-                        </p>
-                      )}
-                    </div>
-                    <FaultPriorityBadge riskLevel={(p.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
-                  </div>
-                </button>
-              ))}
-              {pending.length > 3 && (
-                <p className="text-xs text-center text-muted-foreground pt-1">
-                  +{pending.length - 3} more pending
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
 
         {/* Agent performance preview */}
         {agentPerf && agentPerf.agents.length > 0 && (

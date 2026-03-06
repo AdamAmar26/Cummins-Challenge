@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle, XCircle, HelpCircle, ChevronDown, RefreshCw } from 'lucide-react'
+import { CheckCircle, XCircle, HelpCircle, ChevronDown, ChevronUp, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { fetchPendingApprovals, submitApproval } from '../../services/dataService'
 import { FaultPriorityBadge } from '../../components/FaultPriorityBadge'
@@ -40,6 +40,7 @@ export default function EscalationQueue() {
   const isOnline = useOnlineStatus()
   const [items, setItems] = useState<PendingApprovalView[]>([])
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const [listExpanded, setListExpanded] = useState(false)
   const [approvalState, setApprovalState] = useState<ApprovalState>({})
   const [loading, setLoading] = useState(true)
 
@@ -81,6 +82,10 @@ export default function EscalationQueue() {
   }
 
   const activeItems = items.filter(item => !approvalState[item.log.id]?.done)
+  const INITIAL_ESCALATIONS_SHOWN = 3
+  const visibleItems = listExpanded ? activeItems : activeItems.slice(0, INITIAL_ESCALATIONS_SHOWN)
+  const hasMoreItems = activeItems.length > INITIAL_ESCALATIONS_SHOWN
+  const hiddenItemsCount = activeItems.length - INITIAL_ESCALATIONS_SHOWN
 
   return (
     <AppShell>
@@ -120,7 +125,7 @@ export default function EscalationQueue() {
           </Card>
         )}
 
-        {activeItems.map(item => {
+        {visibleItems.map(item => {
           const state = approvalState[item.log.id]
           const isExpanded = expanded.has(item.log.id)
 
@@ -238,6 +243,27 @@ export default function EscalationQueue() {
             </Collapsible>
           )
         })}
+        {hasMoreItems && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setListExpanded(prev => !prev)}
+            className="w-full gap-1.5 text-muted-foreground cursor-pointer"
+            aria-expanded={listExpanded}
+          >
+            {listExpanded ? (
+              <>
+                <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                Show less
+              </>
+            ) : (
+              <>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                Show {hiddenItemsCount} more approval{hiddenItemsCount !== 1 ? 's' : ''}
+              </>
+            )}
+          </Button>
+        )}
       </PageContainer>
 
       <BottomNav items={SUPERVISOR_NAV} />

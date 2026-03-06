@@ -17,6 +17,8 @@ import {
   User,
   Lightbulb,
   Activity,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -89,6 +91,12 @@ export default function FieldDashboard() {
   const [backendWaking, setBackendWaking] = useState(false)
   const [sysStats, setSysStats] = useState<{ fault_code_count: number; synthetic_ticket_count: number; knowledge_docs: number; agents: string[] } | null>(null)
   const [syncQueueCount, setSyncQueueCount] = useState(0)
+  const [ticketsListExpanded, setTicketsListExpanded] = useState(false)
+
+  const INITIAL_TICKETS_SHOWN = 3
+  const visibleTickets = ticketsListExpanded ? tickets : tickets.slice(0, INITIAL_TICKETS_SHOWN)
+  const hasMoreTickets = tickets.length > INITIAL_TICKETS_SHOWN
+  const hiddenTicketsCount = tickets.length - INITIAL_TICKETS_SHOWN
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
@@ -304,7 +312,7 @@ export default function FieldDashboard() {
           </Card>
         </div>
 
-        {/* Greeting */}
+        {/* Greeting + primary action */}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight">
@@ -325,6 +333,133 @@ export default function FieldDashboard() {
             Refresh
           </Button>
         </div>
+
+        {/* Report New Issue — primary workflow */}
+        <Button onClick={() => navigate('/field/new')} className="w-full h-12 text-base font-semibold gap-2 cursor-pointer shadow-sm">
+          <Plus className="h-5 w-5" aria-hidden="true" />
+          Report New Issue
+        </Button>
+
+        {/* Problems needing attention */}
+        {(pending.length > 0 || highPriority > 0) && (
+          <Alert className="border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              <span className="font-semibold">
+                {pending.length > 0 && `${pending.length} ticket${pending.length !== 1 ? 's' : ''} awaiting supervisor approval`}
+                {pending.length > 0 && highPriority > 0 && ' · '}
+                {highPriority > 0 && `${highPriority} high-priority active`}
+              </span>
+              {' '}
+              Review and update tickets below.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* My Tickets — review your problems first */}
+        <section>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">My Tickets</h2>
+            <Button variant="ghost" size="icon" onClick={load} aria-label="Refresh tickets" className="h-7 w-7">
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+            </Button>
+          </div>
+
+          {error && (
+            <Alert variant="destructive" className="mb-3">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {loading && !error && <SkeletonDashboard />}
+
+          {!loading && tickets.length === 0 && !error && (
+            <Card>
+              <CardContent className="py-10 text-center">
+                <CheckCircle className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" aria-hidden="true" />
+                <p className="text-muted-foreground text-sm font-medium">No active tickets</p>
+                <p className="text-xs text-muted-foreground mt-1">Great work! Create a new ticket to get started.</p>
+              </CardContent>
+            </Card>
+          )}
+
+          {!loading && tickets.length > 0 && (
+            <>
+              <div className="space-y-2">
+                {visibleTickets.map((ticket) => (
+              <button
+                key={ticket.ticket_id}
+                onClick={() => navigate(`/field/ticket/${ticket.ticket_id}`)}
+                className={cn(
+                  'w-full text-left rounded-lg border bg-card p-4 transition-all cursor-pointer',
+                  'hover:shadow-md hover:-translate-y-0.5',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+                  ticket.priority === 'high'
+                    ? 'border-l-[3px] border-l-destructive hover:border-destructive/40'
+                    : ticket.priority === 'medium'
+                    ? 'border-l-[3px] border-l-amber-400 hover:border-amber-300/40'
+                    : 'border-l-[3px] border-l-emerald-400 hover:border-emerald-300/40'
+                )}
+                aria-label={`View ticket ${ticket.ticket_id}: ${ticket.issue_text.slice(0, 60)}`}
+              >
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <span className="text-[10px] font-mono text-muted-foreground">{ticket.ticket_id}</span>
+                  <StatusBadge status={ticket.status} />
+                </div>
+                <p className="text-sm font-medium line-clamp-2 mb-3">{ticket.issue_text}</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    <Clock className="h-3 w-3" aria-hidden="true" />
+                    {new Date(ticket.created_at).toLocaleDateString()}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'text-[10px] font-semibold uppercase',
+                      ticket.priority === 'high'
+                        ? 'border-destructive/40 bg-destructive/10 text-destructive'
+                        : ticket.priority === 'medium'
+                        ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                        : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    )}
+                  >
+                    {ticket.priority}
+                  </Badge>
+                </div>
+                {ticket.offline_created && (
+                  <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <WifiOff className="h-3 w-3" aria-hidden="true" />
+                    Created offline
+                  </p>
+                )}
+              </button>
+                ))}
+              </div>
+              {hasMoreTickets && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setTicketsListExpanded(prev => !prev)}
+                  className="w-full mt-2 gap-1.5 text-muted-foreground cursor-pointer"
+                  aria-expanded={ticketsListExpanded}
+                >
+                  {ticketsListExpanded ? (
+                    <>
+                      <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      Show less
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      Show {hiddenTicketsCount} more ticket{hiddenTicketsCount !== 1 ? 's' : ''}
+                    </>
+                  )}
+                </Button>
+              )}
+            </>
+          )}
+        </section>
 
         {/* Intelligence Panel */}
         <Card className="bg-slate-950 text-white border-0 shadow-xl overflow-hidden relative">
@@ -398,12 +533,6 @@ export default function FieldDashboard() {
           </CardContent>
         </Card>
 
-        {/* New ticket CTA */}
-        <Button onClick={() => navigate('/field/new')} className="w-full h-12 text-base font-semibold gap-2 cursor-pointer shadow-sm">
-          <Plus className="h-5 w-5" aria-hidden="true" />
-          Report New Issue
-        </Button>
-
         {/* AI System Overview */}
         {sysStats && (
           <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-background">
@@ -445,9 +574,8 @@ export default function FieldDashboard() {
           </Card>
         )}
 
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.8fr] gap-5">
-          {/* Workflow Distribution */}
-          <Card>
+        {/* Workflow Distribution */}
+        <Card className="max-w-md">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
@@ -483,87 +611,6 @@ export default function FieldDashboard() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Ticket list */}
-          <section>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">My Tickets</h2>
-              <Button variant="ghost" size="icon" onClick={load} aria-label="Refresh tickets" className="h-7 w-7">
-                <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
-              </Button>
-            </div>
-
-            {error && (
-              <Alert variant="destructive" className="mb-3">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {loading && !error && <SkeletonDashboard />}
-
-            {!loading && tickets.length === 0 && !error && (
-              <Card>
-                <CardContent className="py-10 text-center">
-                  <CheckCircle className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" aria-hidden="true" />
-                  <p className="text-muted-foreground text-sm font-medium">No active tickets</p>
-                  <p className="text-xs text-muted-foreground mt-1">Great work! Create a new ticket to get started.</p>
-                </CardContent>
-              </Card>
-            )}
-
-            <div className="space-y-2">
-              {tickets.map((ticket) => (
-                <button
-                  key={ticket.ticket_id}
-                  onClick={() => navigate(`/field/ticket/${ticket.ticket_id}`)}
-                  className={cn(
-                    'w-full text-left rounded-lg border bg-card p-4 transition-all cursor-pointer',
-                    'hover:shadow-md hover:-translate-y-0.5',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-                    ticket.priority === 'high'
-                      ? 'border-l-[3px] border-l-destructive hover:border-destructive/40'
-                      : ticket.priority === 'medium'
-                      ? 'border-l-[3px] border-l-amber-400 hover:border-amber-300/40'
-                      : 'border-l-[3px] border-l-emerald-400 hover:border-emerald-300/40'
-                  )}
-                  aria-label={`View ticket ${ticket.ticket_id}: ${ticket.issue_text.slice(0, 60)}`}
-                >
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-[10px] font-mono text-muted-foreground">{ticket.ticket_id}</span>
-                    <StatusBadge status={ticket.status} />
-                  </div>
-                  <p className="text-sm font-medium line-clamp-2 mb-3">{ticket.issue_text}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground flex items-center gap-1">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
-                      {new Date(ticket.created_at).toLocaleDateString()}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        'text-[10px] font-semibold uppercase',
-                        ticket.priority === 'high'
-                          ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                          : ticket.priority === 'medium'
-                          ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                          : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                      )}
-                    >
-                      {ticket.priority}
-                    </Badge>
-                  </div>
-                  {ticket.offline_created && (
-                    <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                      <WifiOff className="h-3 w-3" aria-hidden="true" />
-                      Created offline
-                    </p>
-                  )}
-                </button>
-              ))}
-            </div>
-          </section>
-        </div>
 
         {/* Stats footer */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
