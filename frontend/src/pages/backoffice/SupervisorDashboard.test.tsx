@@ -158,7 +158,7 @@ describe('SupervisorDashboard', () => {
 
     renderWithProviders(<SupervisorDashboard />, '/supervisor')
 
-    expect(await screen.findByText('High Risk')).toBeInTheDocument()
+    expect(await screen.findByText('Stop Now')).toBeInTheDocument()
     expect(await screen.findByText('Workflow Distribution')).toBeInTheDocument()
     expect(await screen.findByText('ticket-in-progress')).toBeInTheDocument()
     expect(await screen.findByText('Recent Tickets')).toBeInTheDocument()
