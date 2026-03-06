@@ -54,12 +54,22 @@ export async function flushQueue(deviceId: string = 'web-client'): Promise<{
     }, { timeout: 300_000 }) // sync triggers full AI pipeline — same budget as /workflow/run
     const data = result.data
 
-    // Remove successfully processed items from the queue
-    const successIds = ((data.results ?? []) as { local_id: string }[])
-      .map((r) => r.local_id)
+    // Items that the server processed successfully (created / merged / updated / evidence_merged)
+    const successIds = new Set(
+      ((data.results ?? []) as { local_id: string }[]).map((r) => r.local_id)
+    )
+
+    // Items the server rejected with SERVER_NEWER mean the server already has the data
+    // (this happens when a previous sync timed out client-side but the backend finished
+    // processing it anyway). These are safe to clear — no data was lost.
+    const serverNewerIds = new Set(
+      ((data.conflict_details ?? []) as { local_id: string; reason: string }[])
+        .filter((c) => c.reason === 'SERVER_NEWER')
+        .map((c) => c.local_id)
+    )
 
     const toDelete = items
-      .filter((item) => successIds.includes(item.local_id))
+      .filter((item) => successIds.has(item.local_id) || serverNewerIds.has(item.local_id))
       .map((item) => item.id!)
 
     if (toDelete.length > 0) {
