@@ -165,9 +165,9 @@ export default function SupervisorDashboard() {
         {backendStatus === 'offline' && (
           <Alert className="border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200">
             <AlertDescription className="text-sm">
-              <span className="font-semibold">Local backend is not running.</span> Run{' '}
-              <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded text-xs font-mono">START_BACKEND.ps1</code>{' '}
-              from the project root to enable approvals, AI analysis, and live ops.
+              <span className="font-semibold">Local backend is not running.</span> Start the backend server at{' '}
+              <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded text-xs font-mono">http://localhost:8000</code>{' '}
+              to enable approvals, AI analysis, and live ops.
             </AlertDescription>
           </Alert>
         )}

@@ -51,7 +51,7 @@ export async function flushQueue(deviceId: string = 'web-client'): Promise<{
     const result = await api.post('/sync/reconcile', {
       mutations,
       device_id: deviceId,
-    })
+    }, { timeout: 300_000 }) // sync triggers full AI pipeline — same budget as /workflow/run
     const data = result.data
 
     // Remove successfully processed items from the queue

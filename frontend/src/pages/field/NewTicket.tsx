@@ -690,7 +690,7 @@ export default function NewTicket() {
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
       const isOffline = (err as Error & { isBackendOffline?: boolean })?.isBackendOffline
       setError(isOffline
-        ? 'Backend not responding. If START_BACKEND.ps1 is running, check its window for errors. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
+        ? 'Backend not responding. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
         : 'Backend error — ticket saved locally and will sync when connection is restored.')
       setTimeout(() => navigate('/field'), 3000)
     } finally {

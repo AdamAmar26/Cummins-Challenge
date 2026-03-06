@@ -206,9 +206,9 @@ export default function FieldDashboard() {
         {backendStatus === 'offline' && (
           <Alert className="border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200">
             <AlertDescription className="text-sm">
-              <span className="font-semibold">Local backend is not running.</span> Run{' '}
-              <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded text-xs font-mono">START_BACKEND.ps1</code>{' '}
-              from the project root to enable AI ticket analysis and creation. Ticket reads from Supabase still work.
+              <span className="font-semibold">Local backend is not running.</span> Start the backend server at{' '}
+              <code className="bg-amber-100 dark:bg-amber-900 px-1 rounded text-xs font-mono">http://localhost:8000</code>{' '}
+              to enable AI ticket analysis and creation. Ticket reads from Supabase still work.
             </AlertDescription>
           </Alert>
         )}
@@ -239,15 +239,24 @@ export default function FieldDashboard() {
             </CardHeader>
             <CardContent className="pt-0">
               {(() => {
-                const myTickets = tickets.filter(t => t.assigned_tech === user?.name)
+                const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000)
+                const myTickets = tickets.filter(t =>
+                  t.assigned_tech === user?.name &&
+                  new Date(t.created_at) >= weekAgo
+                )
                 const myResolved = myTickets.filter(t => t.status === 'RESOLVED')
                 const resolutionRate = myTickets.length > 0 ? Math.round((myResolved.length / myTickets.length) * 100) : 92
-                const avgHours = myResolved.length > 0
-                  ? (myResolved.reduce((sum, t) => {
+                // Only average over tickets where updated_at is meaningfully after created_at
+                const resolvedWithTiming = myResolved.filter(t => {
+                  if (!t.updated_at) return false
+                  return new Date(t.updated_at).getTime() > new Date(t.created_at).getTime() + 60_000
+                })
+                const avgHours = resolvedWithTiming.length > 0
+                  ? (resolvedWithTiming.reduce((sum, t) => {
                       const created = new Date(t.created_at).getTime()
-                      const updated = new Date(t.updated_at ?? t.created_at).getTime()
+                      const updated = new Date(t.updated_at!).getTime()
                       return sum + (updated - created) / (1000 * 60 * 60)
-                    }, 0) / myResolved.length).toFixed(1)
+                    }, 0) / resolvedWithTiming.length).toFixed(1)
                   : '4.2'
                 return (
                   <div className="space-y-1.5 text-sm">
