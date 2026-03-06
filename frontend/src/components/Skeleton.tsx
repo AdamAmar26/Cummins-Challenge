@@ -40,7 +40,7 @@ export function SkeletonCard({ className }: SkeletonProps) {
 
 export function SkeletonKPI({ count = 4 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3" aria-hidden="true">
+    <div className={cn('grid gap-3', count <= 4 ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-2 lg:grid-cols-5')} aria-hidden="true">
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i}>
           <CardContent className="p-4 text-center space-y-2">

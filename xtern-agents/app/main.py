@@ -903,6 +903,24 @@ def get_kpis(db: Session = Depends(get_db), _user=Depends(get_current_user)):
         .filter(DecisionLog.confidence.isnot(None))
         .scalar()
     )
+    # MTTR: avg hours from created_at to updated_at for RESOLVED tickets
+    resolved_with_updated = (
+        db.query(ServiceTicket)
+        .filter(
+            ServiceTicket.status == "RESOLVED",
+            ServiceTicket.updated_at.isnot(None),
+        )
+        .all()
+    )
+    if resolved_with_updated:
+        total_seconds = sum(
+            (t.updated_at - t.created_at).total_seconds()
+            for t in resolved_with_updated
+        )
+        avg_resolution_hours = round(total_seconds / len(resolved_with_updated) / 3600, 1)
+    else:
+        avg_resolution_hours = 0.0
+
     return {
         "total_tickets": total_tickets,
         "resolved_tickets": resolved,
@@ -915,6 +933,7 @@ def get_kpis(db: Session = Depends(get_db), _user=Depends(get_current_user)):
         "ftfr_estimate_pct": round(
             (resolved / total_tickets * 100) if total_tickets > 0 else 0, 1
         ),
+        "avg_resolution_hours": avg_resolution_hours,
     }
 
 
@@ -954,6 +973,38 @@ def analytics_approval_sla(
     _user=Depends(get_current_user),
 ):
     return build_approval_sla(db, window=window, bucket=bucket)
+
+
+@app.get("/analytics/tech-leaderboard")
+def get_tech_leaderboard(db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    """
+    Returns per-tech counts: submitted (tickets filed) and resolved (tickets resolved).
+    Grouped by assigned_tech.
+    """
+    submitted_rows = (
+        db.query(ServiceTicket.assigned_tech, func.count(ServiceTicket.id).label("count"))
+        .filter(ServiceTicket.assigned_tech.isnot(None), ServiceTicket.assigned_tech != "")
+        .group_by(ServiceTicket.assigned_tech)
+        .order_by(func.count(ServiceTicket.id).desc())
+        .limit(10)
+        .all()
+    )
+    resolved_rows = (
+        db.query(ServiceTicket.assigned_tech, func.count(ServiceTicket.id).label("count"))
+        .filter(
+            ServiceTicket.status == "RESOLVED",
+            ServiceTicket.assigned_tech.isnot(None),
+            ServiceTicket.assigned_tech != "",
+        )
+        .group_by(ServiceTicket.assigned_tech)
+        .order_by(func.count(ServiceTicket.id).desc())
+        .limit(10)
+        .all()
+    )
+    return {
+        "submitted": [{"tech_name": r[0], "count": r[1]} for r in submitted_rows],
+        "resolved": [{"tech_name": r[0], "count": r[1]} for r in resolved_rows],
+    }
 
 
 # ---------------------------------------------------------------------------

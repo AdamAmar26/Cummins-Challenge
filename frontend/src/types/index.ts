@@ -249,6 +249,12 @@ export interface KPIs {
   escalation_rate_pct: number
   avg_confidence_pct: number
   ftfr_estimate_pct: number
+  avg_resolution_hours?: number
+}
+
+export interface TechLeaderboardResponse {
+  submitted: { tech_name: string; count: number }[]
+  resolved: { tech_name: string; count: number }[]
 }
 
 export interface TimeSeriesPoint {

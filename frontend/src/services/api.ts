@@ -14,6 +14,7 @@ import type {
   EscalationHotspotsResponse,
   AgentPerformanceResponse,
   ApprovalSlaResponse,
+  TechLeaderboardResponse,
   PredictiveAgentOutput,
   CostEstimationOutput,
 } from '../types'
@@ -200,6 +201,11 @@ export async function fetchApprovalSla(params?: {
   bucket?: 'hour' | 'day'
 }): Promise<ApprovalSlaResponse> {
   const res = await api.get('/analytics/approval-sla', { params })
+  return res.data
+}
+
+export async function fetchTechLeaderboard(): Promise<TechLeaderboardResponse> {
+  const res = await api.get('/analytics/tech-leaderboard')
   return res.data
 }
 

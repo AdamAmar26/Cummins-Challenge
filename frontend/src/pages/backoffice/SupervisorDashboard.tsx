@@ -2,20 +2,20 @@ import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ListChecks, FileText, Activity, Bell, TrendingUp, AlertTriangle,
-  CheckCircle, Clock3, Gauge, ShieldAlert, RefreshCw, LayoutDashboard,
+  CheckCircle, Clock3, Gauge, ShieldAlert, RefreshCw, LayoutDashboard, User, Trophy, Timer, BarChart3, Brain, Download,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import {
   fetchKPIs, fetchPendingApprovals, fetchTickets, fetchAnalyticsOverview,
-  fetchEscalationHotspots, fetchAgentPerformance, fetchApprovalSla,
+  fetchEscalationHotspots, fetchAgentPerformance, fetchApprovalSla, fetchTechLeaderboard,
 } from '../../services/dataService'
 import type {
-  KPIs, PendingApprovalView, ServiceTicket, TicketStatus,
+  KPIs, PendingApprovalView, ServiceTicket, TicketStatus, TechLeaderboardResponse,
   WsMessage, WsEscalationMsg, AnalyticsOverviewResponse,
   EscalationHotspotsResponse, AgentPerformanceResponse, ApprovalSlaResponse, WsWorkflowEventMsg,
 } from '../../types'
-import { RiskBadge } from '../../components/RiskBadge'
+import { FaultPriorityBadge } from '../../components/FaultPriorityBadge'
 import { StatusBadge } from '../../components/StatusBadge'
 import { AppShell } from '@/components/layout/AppShell'
 import { TopBar } from '@/components/layout/TopBar'
@@ -31,10 +31,20 @@ import { useTheme } from '../../hooks/useTheme'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { useBackendStatus } from '../../hooks/useBackendStatus'
 import { cn } from '@/lib/utils'
+import { SkeletonKPI } from '@/components/Skeleton'
+import { BACKEND_BASE_URL } from '@/lib/backendUrl'
+import {
+  MOCK_CSAT,
+  MOCK_UTILIZATION_PCT,
+  MOCK_COST_SAVINGS_USD,
+  MOCK_PREDICTIVE_ALERTS,
+  MOCK_AI_SUMMARY,
+} from '@/lib/mockDemoData'
 
 const SUPERVISOR_NAV = [
   { to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/supervisor/escalations', label: 'Approvals', icon: ListChecks },
+  { to: '/supervisor/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/supervisor/audit', label: 'Audit Log', icon: FileText },
   { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
 ]
@@ -77,6 +87,7 @@ export default function SupervisorDashboard() {
   const [hotspots, setHotspots] = useState<EscalationHotspotsResponse | null>(null)
   const [agentPerf, setAgentPerf] = useState<AgentPerformanceResponse | null>(null)
   const [sla, setSla] = useState<ApprovalSlaResponse | null>(null)
+  const [techLeaderboard, setTechLeaderboard] = useState<TechLeaderboardResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [backendWaking, setBackendWaking] = useState(false)
   const [liveAlerts, setLiveAlerts] = useState<WsEscalationMsg[]>([])
@@ -94,6 +105,7 @@ export default function SupervisorDashboard() {
       fetchEscalationHotspots().then(setHotspots).catch(() => null),
       fetchAgentPerformance().then(setAgentPerf).catch(() => null),
       fetchApprovalSla().then(setSla).catch(() => null),
+      fetchTechLeaderboard().then(setTechLeaderboard).catch(() => null),
     ])
     clearTimeout(wakingTimer)
     setBackendWaking(false)
@@ -157,7 +169,7 @@ export default function SupervisorDashboard() {
           </Alert>
         )}
         {/* Greeting + Refresh */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold tracking-tight">
               {new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'}, {user?.name?.split(' ')[0] ?? 'Supervisor'}
@@ -166,16 +178,27 @@ export default function SupervisorDashboard() {
               {pending.length} pending approval{pending.length !== 1 ? 's' : ''} &middot; {tickets.filter(t => t.status !== 'RESOLVED').length} active tickets
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={load}
-            aria-label="Refresh dashboard"
-            className="gap-1.5 cursor-pointer"
-          >
-            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
-            Refresh
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.open(`${BACKEND_BASE_URL || 'http://localhost:8000'}/logs/export`, '_blank')}
+              className="gap-1.5 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={load}
+              aria-label="Refresh dashboard"
+              className="gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} aria-hidden="true" />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {/* Live alerts */}
@@ -190,12 +213,16 @@ export default function SupervisorDashboard() {
         )}
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {loading ? (
+          <SkeletonKPI count={5} />
+        ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           {[
             { label: 'Total Tickets', value: tickets.length, icon: FileText, trend: `+${createdToday} today`, colorClass: 'text-primary' },
             { label: 'Pending Approval', value: pending.length, icon: ShieldAlert, trend: `${escalationRate}% escalation rate`, colorClass: 'text-amber-600 dark:text-amber-400' },
             { label: 'Avg Confidence', value: kpis ? `${kpis.avg_confidence_pct}%` : '--', icon: Gauge, trend: 'AI assessment', colorClass: 'text-sky-600 dark:text-sky-400' },
             { label: 'Resolved Today', value: resolvedToday, icon: CheckCircle, trend: `${kpis?.ftfr_estimate_pct ?? 0}% FTFR`, colorClass: 'text-emerald-600 dark:text-emerald-400' },
+            { label: 'MTTR', value: kpis?.avg_resolution_hours != null ? `${kpis.avg_resolution_hours} hrs` : '--', icon: Timer, trend: 'Avg resolution time', colorClass: 'text-violet-600 dark:text-violet-400' },
           ].map(({ label, value, icon: Icon, trend, colorClass }) => (
             <Card key={label} className="hover:shadow-sm transition-shadow cursor-default">
               <CardHeader className="pb-1 pt-4 px-4">
@@ -211,6 +238,7 @@ export default function SupervisorDashboard() {
             </Card>
           ))}
         </div>
+        )}
 
         {/* Intelligence Panel */}
         <Card className="bg-slate-950 text-white border-0 shadow-xl overflow-hidden relative">
@@ -237,6 +265,111 @@ export default function SupervisorDashboard() {
                 </div>
               ))}
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Tech Leaderboard */}
+        {loading ? null : (techLeaderboard?.submitted.length || techLeaderboard?.resolved.length) ? (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
+                <Trophy className="h-4 w-4" aria-hidden="true" />
+                Tech Leaderboard
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Submitters</p>
+                  <ul className="space-y-1.5">
+                    {(techLeaderboard?.submitted ?? []).slice(0, 5).map((row, i) => (
+                      <li key={row.tech_name} className="flex items-center justify-between text-sm">
+                        <span className="flex items-center gap-2">
+                          <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
+                          {row.tech_name}
+                        </span>
+                        <span className="font-semibold tabular-nums">{row.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Resolvers</p>
+                  <ul className="space-y-1.5">
+                    {(techLeaderboard?.resolved ?? []).slice(0, 5).map((row, i) => (
+                      <li key={row.tech_name} className="flex items-center justify-between text-sm">
+                        <span className="flex items-center gap-2">
+                          <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
+                          {row.tech_name}
+                        </span>
+                        <span className="font-semibold tabular-nums">{row.count}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <Trophy className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">No leaderboard data yet</p>
+              <p className="text-xs text-muted-foreground mt-1">Tech activity will appear as tickets are submitted and resolved.</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Mock KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Card className="hover:shadow-sm transition-shadow cursor-default">
+            <CardHeader className="pb-1 pt-4 px-4">
+              <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">CSAT</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 px-4 pb-4">
+              <p className="text-3xl font-bold tabular-nums text-amber-600 dark:text-amber-400">{MOCK_CSAT} / 5</p>
+              <p className="text-xs text-muted-foreground mt-1">Customer Satisfaction</p>
+            </CardContent>
+          </Card>
+          <Card className="hover:shadow-sm transition-shadow cursor-default">
+            <CardHeader className="pb-1 pt-4 px-4">
+              <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Utilization</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 px-4 pb-4">
+              <p className="text-3xl font-bold tabular-nums text-sky-600 dark:text-sky-400">{MOCK_UTILIZATION_PCT}%</p>
+              <p className="text-xs text-muted-foreground mt-1">Technician Utilization</p>
+            </CardContent>
+          </Card>
+          <Card className="hover:shadow-sm transition-shadow cursor-default">
+            <CardHeader className="pb-1 pt-4 px-4">
+              <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Cost Savings</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 px-4 pb-4">
+              <p className="text-3xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">${MOCK_COST_SAVINGS_USD.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground mt-1">AI Parts Savings (7d)</p>
+            </CardContent>
+          </Card>
+          <Card className="hover:shadow-sm transition-shadow cursor-default">
+            <CardHeader className="pb-1 pt-4 px-4">
+              <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Predictive</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0 px-4 pb-4">
+              <p className="text-3xl font-bold tabular-nums text-rose-600 dark:text-rose-400">{MOCK_PREDICTIVE_ALERTS}</p>
+              <p className="text-xs text-muted-foreground mt-1">Engines Need Service (7d)</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* AI Summary Card */}
+        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-background">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <Brain className="h-4 w-4 text-primary" aria-hidden="true" />
+              AI Summary
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <p className="text-sm text-muted-foreground">{MOCK_AI_SUMMARY}</p>
           </CardContent>
         </Card>
 
@@ -318,6 +451,12 @@ export default function SupervisorDashboard() {
                     <StatusBadge status={t.status} />
                   </div>
                   <p className="text-sm font-medium line-clamp-1 mb-2">{t.issue_text}</p>
+                  {t.assigned_tech && (
+                    <p className="text-xs text-muted-foreground mb-1.5 flex items-center gap-1">
+                      <User className="h-3 w-3" aria-hidden="true" />
+                      Submitted by <span className="font-medium text-foreground">{t.assigned_tech}</span>
+                    </p>
+                  )}
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock3 className="h-3 w-3" aria-hidden="true" />
@@ -376,8 +515,14 @@ export default function SupervisorDashboard() {
                     <div className="min-w-0">
                       <p className="text-xs font-mono text-muted-foreground">{p.ticket?.ticket_id ?? p.log.ticket_id}</p>
                       <p className="text-sm font-medium line-clamp-1 mt-0.5">{p.ticket?.issue_text ?? '(no description)'}</p>
+                      {p.ticket?.assigned_tech && (
+                        <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                          <User className="h-3 w-3" aria-hidden="true" />
+                          Submitted by <span className="font-medium text-foreground">{p.ticket.assigned_tech}</span>
+                        </p>
+                      )}
                     </div>
-                    <RiskBadge level={(p.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
+                    <FaultPriorityBadge riskLevel={(p.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
                   </div>
                 </button>
               ))}

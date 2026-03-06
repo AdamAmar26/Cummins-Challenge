@@ -36,6 +36,7 @@ import {
   fetchEscalationHotspots,
   fetchAgentPerformance,
   fetchApprovalSla,
+  fetchTechLeaderboard,
   fetchHealth,
 } from './api'
 
@@ -178,5 +179,6 @@ export {
   fetchEscalationHotspots,
   fetchAgentPerformance,
   fetchApprovalSla,
+  fetchTechLeaderboard,
   fetchHealth,
 }

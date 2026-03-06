@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Radio, Clock3, ShieldAlert, FileText, WifiOff, Activity, RefreshCw } from 'lucide-react'
+import { Radio, Clock3, ShieldAlert, FileText, WifiOff, Activity, RefreshCw, User } from 'lucide-react'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { fetchTickets, fetchTicketWorkflowTimeline, fetchWorkflowStatus } from '../../services/dataService'
 import type { ServiceTicket, TicketStatus, WorkflowEventView, WorkflowStatusResponse, WsMessage, WsWorkflowEventMsg } from '../../types'
@@ -20,11 +20,12 @@ import { useAuth } from '../../context/AuthContext'
 import { useTheme } from '../../hooks/useTheme'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, ListChecks } from 'lucide-react'
+import { LayoutDashboard, ListChecks, BarChart3 } from 'lucide-react'
 
 const SUPERVISOR_NAV = [
   { to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/supervisor/escalations', label: 'Approvals', icon: ListChecks },
+  { to: '/supervisor/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/supervisor/audit', label: 'Audit Log', icon: FileText },
   { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
 ]
@@ -216,6 +217,12 @@ export default function LiveOpsTheater() {
                 <div>
                   <p className="text-[11px] font-mono text-muted-foreground">{selectedTicket.ticket_id}</p>
                   <p className="text-sm font-semibold mt-0.5 line-clamp-2">{selectedTicket.issue_text}</p>
+                  {selectedTicket.assigned_tech && (
+                    <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                      <User className="h-3 w-3" aria-hidden="true" />
+                      Submitted by <span className="font-medium text-foreground">{selectedTicket.assigned_tech}</span>
+                    </p>
+                  )}
                   <div className="flex items-center gap-2 mt-2">
                     <StatusBadge status={selectedTicket.status} />
                     <span className="text-xs text-muted-foreground capitalize">{selectedTicket.priority} priority</span>

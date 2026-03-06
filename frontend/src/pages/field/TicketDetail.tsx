@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch, Check,
-  Activity, DollarSign, Cpu, Zap, TrendingUp, Package,
+  Activity, DollarSign, Cpu, Zap, TrendingUp, Package, User,
 } from 'lucide-react'
 import { fetchTicketDetail, fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/dataService'
 import { fetchPredictiveInsights, fetchCostEstimate } from '../../services/api'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
+import { FaultPriorityBadge } from '../../components/FaultPriorityBadge'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonCard } from '../../components/Skeleton'
 import type {
@@ -304,6 +305,12 @@ export default function TicketDetail() {
           </CardHeader>
           <CardContent className="pt-0">
             <p className="text-sm leading-relaxed">{ticket?.issue_text ?? workflowResult?.triage?.suspected_root_causes?.[0] ?? '—'}</p>
+            {isSupervisorView && ticket?.assigned_tech && (
+              <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+                <User className="h-3 w-3" aria-hidden="true" />
+                Submitted by <span className="font-medium text-foreground">{ticket.assigned_tech}</span>
+              </p>
+            )}
             {ticket?.location_context && (
               <p className="text-xs text-muted-foreground mt-2">📍 {ticket.location_context}</p>
             )}
@@ -344,9 +351,12 @@ export default function TicketDetail() {
           <>
             <Card>
               <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <CardTitle className="text-sm font-semibold">AI Triage Result</CardTitle>
-                  <RiskBadge level={workflowResult.triage.risk_level} size="sm" />
+                  <div className="flex items-center gap-2">
+                    <FaultPriorityBadge riskLevel={workflowResult.triage.risk_level} size="sm" />
+                    <RiskBadge level={workflowResult.triage.risk_level} size="sm" />
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="pt-0">

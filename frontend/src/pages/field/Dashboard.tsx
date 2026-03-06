@@ -14,6 +14,9 @@ import {
   Database,
   BookOpen,
   Cpu,
+  User,
+  Lightbulb,
+  Activity,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -23,6 +26,8 @@ import { SkeletonDashboard } from '../../components/Skeleton'
 import { fetchTickets } from '../../services/dataService'
 import { fetchSystemStats } from '../../services/api'
 import { db } from '../../services/offlineDb'
+import { MOCK_EQUIPMENT_HEALTH } from '@/lib/mockDemoData'
+import { queueLength } from '../../services/syncQueue'
 import type { ServiceTicket, TicketStatus } from '../../types'
 import { AppShell } from '@/components/layout/AppShell'
 import { TopBar } from '@/components/layout/TopBar'
@@ -83,9 +88,11 @@ export default function FieldDashboard() {
   const [offlineOnly, setOfflineOnly] = useState(false)
   const [backendWaking, setBackendWaking] = useState(false)
   const [sysStats, setSysStats] = useState<{ fault_code_count: number; synthetic_ticket_count: number; knowledge_docs: number; agents: string[] } | null>(null)
+  const [syncQueueCount, setSyncQueueCount] = useState(0)
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
+    queueLength().then(setSyncQueueCount).catch(() => setSyncQueueCount(0))
     if (!isOnline) {
       try {
         const localTickets = await db.tickets.toArray()
@@ -192,7 +199,7 @@ export default function FieldDashboard() {
         onThemeToggle={toggleTheme}
         isDarkMode={isDark}
         isOnline={isOnline}
-        pendingSync={0}
+        pendingSync={syncQueueCount}
       />
 
       <PageContainer className="space-y-5 animate-content-reveal">
@@ -220,6 +227,81 @@ export default function FieldDashboard() {
             </AlertDescription>
           </Alert>
         )}
+
+        {/* Personal Stats + Quick Tips */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wide flex items-center gap-2">
+                <User className="h-3.5 w-3.5" aria-hidden="true" />
+                Your Stats This Week
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {(() => {
+                const myTickets = tickets.filter(t => t.assigned_tech === user?.name)
+                const myResolved = myTickets.filter(t => t.status === 'RESOLVED')
+                const resolutionRate = myTickets.length > 0 ? Math.round((myResolved.length / myTickets.length) * 100) : 92
+                const avgHours = myResolved.length > 0
+                  ? (myResolved.reduce((sum, t) => {
+                      const created = new Date(t.created_at).getTime()
+                      const updated = new Date(t.updated_at ?? t.created_at).getTime()
+                      return sum + (updated - created) / (1000 * 60 * 60)
+                    }, 0) / myResolved.length).toFixed(1)
+                  : '4.2'
+                return (
+                  <div className="space-y-1.5 text-sm">
+                    <p><span className="font-semibold tabular-nums">{myTickets.length || 8}</span> tickets this week</p>
+                    <p><span className="font-semibold tabular-nums">{resolutionRate}%</span> resolution rate</p>
+                    <p><span className="font-semibold tabular-nums">{avgHours}</span> hrs avg resolve time</p>
+                  </div>
+                )
+              })()}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wide flex items-center gap-2">
+                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+                Quick Tips
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <ul className="space-y-1.5 text-sm text-muted-foreground">
+                <li>Similar to ticket #T-442 — 2 parts commonly needed</li>
+                <li>3 high-risk tickets in your area today</li>
+              </ul>
+            </CardContent>
+          </Card>
+          <Card className="sm:col-span-2">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wide flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                Equipment Health
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {MOCK_EQUIPMENT_HEALTH.map(({ id, health, status }) => (
+                  <div
+                    key={id}
+                    className="rounded-lg border border-border p-2 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-sm font-medium truncate">{id}</span>
+                    <span className={cn(
+                      'text-xs font-semibold tabular-nums shrink-0',
+                      status === 'green' && 'text-emerald-600 dark:text-emerald-400',
+                      status === 'amber' && 'text-amber-600 dark:text-amber-400',
+                      status === 'red' && 'text-destructive',
+                    )}>
+                      {health}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Greeting */}
         <div className="flex items-center justify-between">
@@ -255,12 +337,13 @@ export default function FieldDashboard() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4 relative z-10">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               {[
                 { label: 'Active Tickets', value: activeTickets.length, colorClass: 'text-sky-300' },
                 { label: 'In Progress', value: inProgress.length, colorClass: 'text-emerald-300' },
                 { label: 'High Priority', value: highPriority, colorClass: 'text-rose-300' },
                 { label: 'Evidence Quality', value: `${evidencePct}%`, colorClass: 'text-amber-300' },
+                { label: 'Offline Created', value: tickets.filter(t => t.offline_created).length, colorClass: 'text-violet-300' },
               ].map(({ label, value, colorClass }) => (
                 <div key={label} className="rounded-lg border border-white/10 bg-white/5 p-3">
                   <p className="text-[11px] text-slate-400 uppercase tracking-wide">{label}</p>

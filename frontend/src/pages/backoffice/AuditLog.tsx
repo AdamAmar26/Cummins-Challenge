@@ -20,11 +20,12 @@ import { useTheme } from '../../hooks/useTheme'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
 import { BACKEND_BASE_URL } from '../../lib/backendUrl'
-import { LayoutDashboard, ListChecks, FileText, Activity } from 'lucide-react'
+import { LayoutDashboard, ListChecks, FileText, Activity, BarChart3 } from 'lucide-react'
 
 const SUPERVISOR_NAV = [
   { to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/supervisor/escalations', label: 'Approvals', icon: ListChecks },
+  { to: '/supervisor/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/supervisor/audit', label: 'Audit Log', icon: FileText },
   { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
 ]

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { CheckCircle, XCircle, HelpCircle, ChevronDown, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { fetchPendingApprovals, submitApproval } from '../../services/dataService'
-import { RiskBadge } from '../../components/RiskBadge'
+import { FaultPriorityBadge } from '../../components/FaultPriorityBadge'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { SkeletonCard } from '../../components/Skeleton'
 import type { PendingApprovalView, ApprovalAction } from '../../types'
@@ -19,11 +19,12 @@ import { Badge } from '@/components/ui/badge'
 import { useTheme } from '../../hooks/useTheme'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { cn } from '@/lib/utils'
-import { LayoutDashboard, ListChecks, FileText, Activity } from 'lucide-react'
+import { LayoutDashboard, ListChecks, FileText, Activity, User, BarChart3 } from 'lucide-react'
 
 const SUPERVISOR_NAV = [
   { to: '/supervisor', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/supervisor/escalations', label: 'Approvals', icon: ListChecks },
+  { to: '/supervisor/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/supervisor/audit', label: 'Audit Log', icon: FileText },
   { to: '/supervisor/live', label: 'Live Ops', icon: Activity },
 ]
@@ -142,11 +143,16 @@ export default function EscalationQueue() {
                           <CardTitle className="text-base font-semibold mt-0.5 line-clamp-2">{item.ticket?.issue_text ?? '(no description)'}</CardTitle>
                           <p className="text-xs text-muted-foreground mt-1">
                             {new Date(item.log.timestamp).toLocaleString()}
-                            {item.ticket?.assigned_tech && ` · ${item.ticket.assigned_tech}`}
                           </p>
+                          {item.ticket?.assigned_tech && (
+                            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+                              <User className="h-3 w-3" aria-hidden="true" />
+                              Submitted by <span className="font-medium text-foreground">{item.ticket.assigned_tech}</span>
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
-                          <RiskBadge level={(item.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
+                          <FaultPriorityBadge riskLevel={(item.triage?.risk_level ?? 'unknown') as import('../../types').RiskLevel} size="sm" />
                           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', isExpanded && 'rotate-180')} aria-hidden="true" />
                         </div>
                       </div>

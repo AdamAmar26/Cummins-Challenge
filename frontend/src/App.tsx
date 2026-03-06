@@ -23,6 +23,7 @@ const NewTicket = lazy(() => import('./pages/field/NewTicket'))
 const TicketDetail = lazy(() => import('./pages/field/TicketDetail'))
 const EscalationWait = lazy(() => import('./pages/field/EscalationWait'))
 const SupervisorDashboard = lazy(() => import('./pages/backoffice/SupervisorDashboard'))
+const SupervisorAnalytics = lazy(() => import('./pages/backoffice/SupervisorAnalytics'))
 const EscalationQueue = lazy(() => import('./pages/backoffice/EscalationQueue'))
 const AuditLog = lazy(() => import('./pages/backoffice/AuditLog'))
 const LiveOpsTheater = lazy(() => import('./pages/backoffice/LiveOpsTheater'))
@@ -129,6 +130,16 @@ export default function App() {
               <RequireRole role="supervisor">
                 <ErrorBoundary fallbackTitle="Supervisor dashboard failed to load">
                   <SupervisorDashboard />
+                </ErrorBoundary>
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/supervisor/analytics"
+            element={
+              <RequireRole role="supervisor">
+                <ErrorBoundary fallbackTitle="Analytics failed to load">
+                  <SupervisorAnalytics />
                 </ErrorBoundary>
               </RequireRole>
             }
