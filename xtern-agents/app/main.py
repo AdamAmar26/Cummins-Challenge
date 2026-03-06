@@ -72,7 +72,7 @@ from app.services.event_service import (
 )
 from app.services.fallback_workflow import build_fallback_evidence, build_fallback_triage
 from app.services.logger import log_decision
-from app.services.ollama_client import is_ollama_ready, warmup_ollama
+from app.services.ollama_client import is_ollama_ready, warmup_ollama, generate_vision, OllamaError
 from app.services.priority_service import compute_pending_intel
 from app.services.story_service import build_ticket_story
 from app.services.sync_service import reconcile_mutations
@@ -2049,3 +2049,72 @@ def system_stats():
             "offline_support": True,
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# Image Analysis (Vision) Endpoint
+# ---------------------------------------------------------------------------
+
+class ImageAnalysisRequest(BaseModel):
+    image_base64: str
+    context: str = ""
+
+class ImageAnalysisResponse(BaseModel):
+    description: str
+    detected_codes: list[str]
+    severity_hint: str
+    is_mock: bool
+
+MOCK_IMAGE_ANALYSIS = ImageAnalysisResponse(
+    description=(
+        "Dashboard photo detected: Engine temperature gauge reading in red zone "
+        "(~108\u00b0C). Warning light active for coolant system. ECM display shows "
+        "fault code 151 (Engine Coolant Temp HIGH \u2013 Critical)."
+    ),
+    detected_codes=["151"],
+    severity_hint="critical",
+    is_mock=True,
+)
+
+VISION_PROMPT = (
+    "You are a Cummins diesel engine field service assistant. "
+    "Analyze this image from a technician in the field. Identify: "
+    "1) What the image shows (gauge, dashboard, engine bay, error screen, etc.) "
+    "2) Any visible fault codes, error messages, or abnormal readings "
+    "3) Severity assessment. "
+    "Return ONLY valid JSON with these keys: "
+    '{"description": "...", "detected_codes": ["code1"], "severity_hint": "low|medium|high|critical"}'
+)
+
+
+@app.post("/analyze-image", response_model=ImageAnalysisResponse)
+def analyze_image(req: ImageAnalysisRequest):
+    """
+    Analyze a technician-submitted photo using a vision model (LLaVA via Ollama).
+    Falls back to a realistic mock analysis when the vision model is unavailable.
+    """
+    import json as _json
+
+    prompt = VISION_PROMPT
+    if req.context:
+        prompt += f"\n\nAdditional context from the technician: {req.context}"
+
+    try:
+        raw = generate_vision(prompt=prompt, image_base64=req.image_base64)
+        try:
+            parsed = _json.loads(raw)
+            return ImageAnalysisResponse(
+                description=parsed.get("description", raw[:500]),
+                detected_codes=parsed.get("detected_codes", []),
+                severity_hint=parsed.get("severity_hint", "medium"),
+                is_mock=False,
+            )
+        except _json.JSONDecodeError:
+            return ImageAnalysisResponse(
+                description=raw[:500],
+                detected_codes=[],
+                severity_hint="medium",
+                is_mock=False,
+            )
+    except OllamaError:
+        return MOCK_IMAGE_ANALYSIS

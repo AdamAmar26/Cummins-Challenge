@@ -176,7 +176,7 @@ export async function supabaseFetchKPIs(): Promise<KPIs> {
   if (!SUPABASE_CONFIGURED) throw new Error('Supabase not configured')
 
   const [ticketsResult, logsResult] = await Promise.all([
-    supabase.from('service_tickets').select('status, priority, created_at', { count: 'exact' }),
+    supabase.from('service_tickets').select('status, priority, created_at, updated_at', { count: 'exact' }),
     supabase.from('decision_logs').select('confidence_score, status').eq('agent_name', 'TriageAgent'),
   ])
 
@@ -190,6 +190,19 @@ export async function supabaseFetchKPIs(): Promise<KPIs> {
   const avgConfidence = scores.length > 0 ? scores.reduce((a, b) => a + b, 0) / scores.length : 0
   const ftfrRate = total > 0 ? resolved / total : 0
 
+  // MTTR: avg hours from created_at to updated_at for RESOLVED tickets
+  const resolvedWithUpdated = tickets.filter(
+    (t: Record<string, unknown>) => t.status === 'RESOLVED' && t.updated_at
+  ) as Array<{ created_at: string; updated_at: string }>
+  let avgResolutionHours: number | undefined
+  if (resolvedWithUpdated.length > 0) {
+    const totalMs = resolvedWithUpdated.reduce(
+      (sum, t) => sum + (new Date(t.updated_at).getTime() - new Date(t.created_at).getTime()),
+      0
+    )
+    avgResolutionHours = Math.round((totalMs / resolvedWithUpdated.length) / (1000 * 60 * 60) * 10) / 10
+  }
+
   return {
     total_tickets: total,
     resolved_tickets: resolved,
@@ -198,6 +211,7 @@ export async function supabaseFetchKPIs(): Promise<KPIs> {
     escalation_rate_pct: total > 0 ? Math.round((pending / total) * 100) : 0,
     avg_confidence_pct: Math.round(avgConfidence * 100),
     ftfr_estimate_pct: Math.round(ftfrRate * 100),
+    avg_resolution_hours: avgResolutionHours,
   } as KPIs
 }
 

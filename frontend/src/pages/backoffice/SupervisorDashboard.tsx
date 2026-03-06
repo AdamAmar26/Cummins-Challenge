@@ -39,6 +39,9 @@ import {
   MOCK_COST_SAVINGS_USD,
   MOCK_PREDICTIVE_ALERTS,
   MOCK_AI_SUMMARY,
+  MOCK_MTTR_HOURS,
+  MOCK_TECH_LEADERBOARD,
+  MOCK_INVENTORY,
 } from '@/lib/mockDemoData'
 
 const SUPERVISOR_NAV = [
@@ -176,6 +179,25 @@ export default function SupervisorDashboard() {
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">
               {pending.length} pending approval{pending.length !== 1 ? 's' : ''} &middot; {tickets.filter(t => t.status !== 'RESOLVED').length} active tickets
+              {(() => {
+                const lowCount = Object.values(MOCK_INVENTORY).filter(v => v.status === 'low_stock').length
+                const outCount = Object.values(MOCK_INVENTORY).filter(v => v.status === 'out_of_stock').length
+                if (lowCount === 0 && outCount === 0) return null
+                return (
+                  <span className="ml-1">
+                    &middot;{' '}
+                    <button
+                      type="button"
+                      onClick={() => navigate('/supervisor/analytics')}
+                      className="underline hover:no-underline cursor-pointer text-amber-600 dark:text-amber-400"
+                    >
+                      {lowCount > 0 && `${lowCount} parts low stock`}
+                      {lowCount > 0 && outCount > 0 && ', '}
+                      {outCount > 0 && `${outCount} out of stock`}
+                    </button>
+                  </span>
+                )
+              })()}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -222,7 +244,7 @@ export default function SupervisorDashboard() {
             { label: 'Pending Approval', value: pending.length, icon: ShieldAlert, trend: `${escalationRate}% escalation rate`, colorClass: 'text-amber-600 dark:text-amber-400' },
             { label: 'Avg Confidence', value: kpis ? `${kpis.avg_confidence_pct}%` : '--', icon: Gauge, trend: 'AI assessment', colorClass: 'text-sky-600 dark:text-sky-400' },
             { label: 'Resolved Today', value: resolvedToday, icon: CheckCircle, trend: `${kpis?.ftfr_estimate_pct ?? 0}% FTFR`, colorClass: 'text-emerald-600 dark:text-emerald-400' },
-            { label: 'MTTR', value: kpis?.avg_resolution_hours != null ? `${kpis.avg_resolution_hours} hrs` : '--', icon: Timer, trend: 'Avg resolution time', colorClass: 'text-violet-600 dark:text-violet-400' },
+            { label: 'MTTR', value: kpis?.avg_resolution_hours != null ? `${kpis.avg_resolution_hours} hrs` : `${MOCK_MTTR_HOURS} hrs`, icon: Timer, trend: 'Avg resolution time', colorClass: 'text-violet-600 dark:text-violet-400' },
           ].map(({ label, value, icon: Icon, trend, colorClass }) => (
             <Card key={label} className="hover:shadow-sm transition-shadow cursor-default">
               <CardHeader className="pb-1 pt-4 px-4">
@@ -269,56 +291,52 @@ export default function SupervisorDashboard() {
         </Card>
 
         {/* Tech Leaderboard */}
-        {loading ? null : (techLeaderboard?.submitted.length || techLeaderboard?.resolved.length) ? (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
-                <Trophy className="h-4 w-4" aria-hidden="true" />
-                Tech Leaderboard
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Submitters</p>
-                  <ul className="space-y-1.5">
-                    {(techLeaderboard?.submitted ?? []).slice(0, 5).map((row, i) => (
-                      <li key={row.tech_name} className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-2">
-                          <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
-                          {row.tech_name}
-                        </span>
-                        <span className="font-semibold tabular-nums">{row.count}</span>
-                      </li>
-                    ))}
-                  </ul>
+        {loading ? null : (() => {
+          const submitted = techLeaderboard?.submitted?.length ? techLeaderboard.submitted : MOCK_TECH_LEADERBOARD.submitted
+          const resolved = techLeaderboard?.resolved?.length ? techLeaderboard.resolved : MOCK_TECH_LEADERBOARD.resolved
+          return (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
+                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                  Tech Leaderboard
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Submitters</p>
+                    <ul className="space-y-1.5">
+                      {submitted.slice(0, 5).map((row, i) => (
+                        <li key={`${row.tech_name}-${i}`} className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
+                            {row.tech_name}
+                          </span>
+                          <span className="font-semibold tabular-nums">{row.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Resolvers</p>
+                    <ul className="space-y-1.5">
+                      {resolved.slice(0, 5).map((row, i) => (
+                        <li key={`${row.tech_name}-${i}`} className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
+                            {row.tech_name}
+                          </span>
+                          <span className="font-semibold tabular-nums">{row.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Top Resolvers</p>
-                  <ul className="space-y-1.5">
-                    {(techLeaderboard?.resolved ?? []).slice(0, 5).map((row, i) => (
-                      <li key={row.tech_name} className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-2">
-                          <span className="text-muted-foreground tabular-nums w-5">{i + 1}.</span>
-                          {row.tech_name}
-                        </span>
-                        <span className="font-semibold tabular-nums">{row.count}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardContent className="py-8 text-center">
-              <Trophy className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" aria-hidden="true" />
-              <p className="text-sm text-muted-foreground">No leaderboard data yet</p>
-              <p className="text-xs text-muted-foreground mt-1">Tech activity will appear as tickets are submitted and resolved.</p>
-            </CardContent>
-          </Card>
-        )}
+              </CardContent>
+            </Card>
+          )
+        })()}
 
         {/* Mock KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

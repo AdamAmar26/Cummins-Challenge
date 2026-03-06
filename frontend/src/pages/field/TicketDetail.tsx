@@ -24,6 +24,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { getPartInventoryStatus } from '@/lib/mockDemoData'
 
 export default function TicketDetail() {
   const { ticketId } = useParams<{ ticketId: string }>()
@@ -584,27 +585,62 @@ export default function TicketDetail() {
                   {/* Parts list */}
                   {costEstimate.matched_parts.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Estimated Parts</p>
-                      <div className="space-y-2">
-                        {(costEstimate.matched_parts ?? []).map((part, i) => (
-                          <div key={i} className="flex items-start justify-between gap-2 py-1.5 border-b border-border last:border-0">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <Package className="h-3 w-3 text-muted-foreground flex-shrink-0" />
-                                <span className="text-xs font-medium truncate">{part.part_name}</span>
-                              </div>
-                              {part.part_numbers.length > 0 && (
-                                <p className="text-[10px] text-muted-foreground font-mono mt-0.5">#{part.part_numbers[0]}</p>
-                              )}
-                              {part.notes && <p className="text-[10px] text-muted-foreground mt-0.5">{part.notes}</p>}
+                      {(() => {
+                        const parts = costEstimate.matched_parts ?? []
+                        const inStockCount = parts.filter(p => {
+                          const pn = p.part_numbers?.[0]
+                          if (!pn) return false
+                          const inv = getPartInventoryStatus(pn)
+                          return inv && (inv.status === 'in_stock' || inv.status === 'low_stock')
+                        }).length
+                        return (
+                          <>
+                            <p className="text-xs font-semibold uppercase text-muted-foreground mb-1">
+                              Estimated Parts
+                            </p>
+                            <p className="text-[11px] text-muted-foreground mb-2">
+                              {inStockCount} of {parts.length} parts in stock
+                            </p>
+                            <div className="space-y-2">
+                              {parts.map((part, i) => {
+                                const pn = part.part_numbers?.[0]
+                                const inv = pn ? getPartInventoryStatus(pn) : null
+                                const statusLabel = inv?.status === 'in_stock' ? 'In Stock' : inv?.status === 'low_stock' ? 'Low Stock' : inv?.status === 'out_of_stock' ? 'Order' : null
+                                const statusClass = inv?.status === 'in_stock'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                  : inv?.status === 'low_stock'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                  : inv?.status === 'out_of_stock'
+                                  ? 'bg-muted text-muted-foreground'
+                                  : ''
+                                return (
+                                  <div key={i} className="flex items-start justify-between gap-2 py-1.5 border-b border-border last:border-0">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <Package className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                                        <span className="text-xs font-medium truncate">{part.part_name}</span>
+                                        {statusLabel && (
+                                          <span className={cn('text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0', statusClass)}>
+                                            {statusLabel}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {part.part_numbers.length > 0 && (
+                                        <p className="text-[10px] text-muted-foreground font-mono mt-0.5">#{part.part_numbers[0]}</p>
+                                      )}
+                                      {part.notes && <p className="text-[10px] text-muted-foreground mt-0.5">{part.notes}</p>}
+                                    </div>
+                                    <div className="text-right flex-shrink-0">
+                                      <p className="text-xs font-semibold">${(part.unit_cost_usd * part.quantity).toLocaleString()}</p>
+                                      <p className="text-[10px] text-muted-foreground">{part.labor_hours}h labor</p>
+                                    </div>
+                                  </div>
+                                )
+                              })}
                             </div>
-                            <div className="text-right flex-shrink-0">
-                              <p className="text-xs font-semibold">${(part.unit_cost_usd * part.quantity).toLocaleString()}</p>
-                              <p className="text-[10px] text-muted-foreground">{part.labor_hours}h labor</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                          </>
+                        )
+                      })()}
                     </div>
                   )}
                   {(costEstimate.notes ?? []).length > 0 && (

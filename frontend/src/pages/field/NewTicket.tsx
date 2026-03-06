@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff, RefreshCw, Camera, X, Sparkles, Loader2, CheckCircle2 } from 'lucide-react'
+import { analyzeImage, type ImageAnalysisResult } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
 import { createTicket, runWorkflow } from '../../services/dataService'
@@ -360,6 +361,171 @@ function EvidenceSection({
   )
 }
 
+// ─── Photo Evidence ────────────────────────────────────────────────────────────
+
+function PhotoEvidenceSection({
+  imagePreview,
+  imageAnalysis,
+  analyzingImage,
+  onFileSelect,
+  onClear,
+  onAnalyze,
+  onApply,
+  issueContext,
+}: {
+  imagePreview: string | null
+  imageAnalysis: ImageAnalysisResult | null
+  analyzingImage: boolean
+  onFileSelect: (file: File) => void
+  onClear: () => void
+  onAnalyze: () => void
+  onApply: () => void
+  issueContext: string
+}) {
+  const [open, setOpen] = useState(false)
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) onFileSelect(f)
+    e.target.value = ''
+  }
+
+  const severityColor: Record<string, string> = {
+    critical: 'border-destructive bg-destructive/10 text-destructive',
+    high: 'border-destructive bg-destructive/10 text-destructive',
+    medium: 'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-300',
+    low: 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-950 dark:text-emerald-300',
+  }
+
+  return (
+    <Card>
+      <button
+        type="button"
+        className="w-full text-left px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-muted/30 transition-colors rounded-t-lg"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide flex items-center gap-1.5">
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            Photo Evidence
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Optional &middot; Upload a photo for AI analysis (gauge, error screen, engine bay)
+          </p>
+        </div>
+        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <CardContent className="pt-0 pb-4">
+          <Separator className="mb-4" />
+          <div className="space-y-4">
+            {!imagePreview ? (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <label className="flex-1">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFile}
+                    className="hidden"
+                  />
+                  <div className="flex items-center justify-center gap-2 rounded-md border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 p-6 cursor-pointer transition-colors text-sm text-muted-foreground hover:text-foreground">
+                    <Camera className="h-5 w-5" aria-hidden="true" />
+                    <span>Take Photo / Upload Image</span>
+                  </div>
+                </label>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="relative inline-block">
+                  <img
+                    src={imagePreview}
+                    alt="Uploaded evidence"
+                    className="rounded-md border max-h-48 object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={onClear}
+                    className="absolute -top-2 -right-2 rounded-full bg-destructive text-destructive-foreground h-6 w-6 flex items-center justify-center shadow-md hover:bg-destructive/90 transition-colors cursor-pointer"
+                    aria-label="Remove photo"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {!imageAnalysis && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={analyzingImage}
+                    onClick={onAnalyze}
+                    className="gap-1.5 cursor-pointer"
+                  >
+                    {analyzingImage ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Analyzing…
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4" aria-hidden="true" />
+                        Analyze with AI
+                      </>
+                    )}
+                  </Button>
+                )}
+
+                {imageAnalysis && (
+                  <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">AI Analysis</p>
+                      <div className="flex items-center gap-2">
+                        {imageAnalysis.is_mock && (
+                          <Badge variant="outline" className="text-[10px]">Simulated</Badge>
+                        )}
+                        <Badge
+                          variant="outline"
+                          className={cn('text-[10px] font-semibold uppercase', severityColor[imageAnalysis.severity_hint] ?? '')}
+                        >
+                          {imageAnalysis.severity_hint}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <p className="text-sm leading-relaxed">{imageAnalysis.description}</p>
+
+                    {imageAnalysis.detected_codes.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="text-xs text-muted-foreground mr-1">Detected codes:</span>
+                        {imageAnalysis.detected_codes.map(c => (
+                          <Badge key={c} variant="secondary" className="text-xs">{c}</Badge>
+                        ))}
+                      </div>
+                    )}
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={onApply}
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Apply to Ticket
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 export default function NewTicket() {
@@ -393,11 +559,65 @@ export default function NewTicket() {
   const [error, setError] = useState<string | null>(null)
   const [showDemoModal, setShowDemoModal] = useState(false)
 
+  // Photo Evidence state
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [imageAnalysis, setImageAnalysis] = useState<ImageAnalysisResult | null>(null)
+  const [analyzingImage, setAnalyzingImage] = useState(false)
+
   const toggleFaultCode = (code: string) => setFaultCodes(prev => prev.includes(code) ? prev.filter(c => c !== code) : [...prev, code])
   const addCustomCode = () => {
     const c = customCode.trim()
     if (c && !faultCodes.includes(c)) { setFaultCodes(prev => [...prev, c]); setCustomCode('') }
   }
+
+  const handlePhotoSelect = useCallback((file: File) => {
+    setImageFile(file)
+    setImageAnalysis(null)
+    const reader = new FileReader()
+    reader.onload = () => setImagePreview(reader.result as string)
+    reader.readAsDataURL(file)
+  }, [])
+
+  const handlePhotoClear = useCallback(() => {
+    setImageFile(null)
+    setImagePreview(null)
+    setImageAnalysis(null)
+  }, [])
+
+  const handlePhotoAnalyze = useCallback(async () => {
+    if (!imagePreview) return
+    setAnalyzingImage(true)
+    try {
+      const base64 = imagePreview.replace(/^data:image\/[^;]+;base64,/, '')
+      const result = await analyzeImage({ image_base64: base64, context: issueText })
+      setImageAnalysis(result)
+    } catch {
+      setImageAnalysis({
+        description:
+          'Dashboard photo detected: Engine temperature gauge reading in red zone (~108°C). ' +
+          'Warning light active for coolant system. ECM display shows fault code 151 (Engine Coolant Temp HIGH – Critical).',
+        detected_codes: ['151'],
+        severity_hint: 'critical',
+        is_mock: true,
+      })
+    } finally {
+      setAnalyzingImage(false)
+    }
+  }, [imagePreview, issueText])
+
+  const handlePhotoApply = useCallback(() => {
+    if (!imageAnalysis) return
+    setIssueText(prev => {
+      const separator = prev.trim() ? '\n\n--- AI Photo Analysis ---\n' : ''
+      return prev + separator + imageAnalysis.description
+    })
+    for (const code of imageAnalysis.detected_codes) {
+      if (!faultCodes.includes(code)) {
+        setFaultCodes(prev => [...prev, code])
+      }
+    }
+  }, [imageAnalysis, faultCodes])
 
   const loadDemoTicket = (scenarioId: string) => {
     const s = DEMO_SCENARIOS.find(d => d.id === scenarioId)
@@ -549,6 +769,17 @@ export default function NewTicket() {
             rpmAtFault={rpmAtFault} onRpmAtFault={setRpmAtFault}
             loadPct={loadPct} onLoadPct={setLoadPct}
             notes={notes} onNotes={setNotes}
+          />
+
+          <PhotoEvidenceSection
+            imagePreview={imagePreview}
+            imageAnalysis={imageAnalysis}
+            analyzingImage={analyzingImage}
+            onFileSelect={handlePhotoSelect}
+            onClear={handlePhotoClear}
+            onAnalyze={handlePhotoAnalyze}
+            onApply={handlePhotoApply}
+            issueContext={issueText}
           />
 
           {slowSubmit && !error && (

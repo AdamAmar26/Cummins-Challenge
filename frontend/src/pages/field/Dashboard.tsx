@@ -269,6 +269,7 @@ export default function FieldDashboard() {
             <CardContent className="pt-0">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
                 <li>Similar to ticket #T-442 — 2 parts commonly needed</li>
+                <li>Thermostat #4910717 in stock at Main Depot</li>
                 <li>3 high-risk tickets in your area today</li>
               </ul>
             </CardContent>

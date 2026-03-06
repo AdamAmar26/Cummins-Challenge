@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, ListChecks, FileText, Activity, RefreshCw, BarChart3,
-  AlertTriangle, MapPin, Cpu, Sparkles, Download,
+  AlertTriangle, MapPin, Cpu, Sparkles, Download, Package,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -13,6 +13,8 @@ import {
   MOCK_AI_SUMMARY,
   MOCK_FLEET_ALARMS_BY_LOCATION,
   MOCK_EQUIPMENT_HEALTH,
+  MOCK_INVENTORY,
+  MOCK_INVENTORY_PART_NAMES,
 } from '@/lib/mockDemoData'
 import { AppShell } from '@/components/layout/AppShell'
 import { TopBar } from '@/components/layout/TopBar'
@@ -227,6 +229,55 @@ export default function SupervisorAnalytics() {
                 ))}
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Parts Availability */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-semibold uppercase tracking-wide flex items-center gap-2">
+              <Package className="h-4 w-4" aria-hidden="true" />
+              Parts Availability
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {(() => {
+              const entries = Object.entries(MOCK_INVENTORY).slice(0, 8)
+              const lowCount = entries.filter(([, v]) => v.status === 'low_stock').length
+              const outCount = entries.filter(([, v]) => v.status === 'out_of_stock').length
+              return (
+                <>
+                  {(lowCount > 0 || outCount > 0) && (
+                    <p className="text-xs text-muted-foreground mb-3">
+                      {lowCount > 0 && `${lowCount} parts low stock`}
+                      {lowCount > 0 && outCount > 0 && ' · '}
+                      {outCount > 0 && `${outCount} parts out of stock`}
+                    </p>
+                  )}
+                  <div className="space-y-2">
+                    {entries.map(([partNum, inv]) => (
+                      <div key={partNum} className="flex items-center justify-between text-sm py-1.5 border-b border-border last:border-0">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-muted-foreground font-mono text-xs shrink-0">#{partNum}</span>
+                          <span className="truncate">{MOCK_INVENTORY_PART_NAMES[partNum] ?? partNum}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={cn(
+                            'text-xs font-medium',
+                            inv.status === 'in_stock' && 'text-emerald-600 dark:text-emerald-400',
+                            inv.status === 'low_stock' && 'text-amber-600 dark:text-amber-400',
+                            inv.status === 'out_of_stock' && 'text-muted-foreground'
+                          )}>
+                            {inv.status === 'in_stock' ? 'In Stock' : inv.status === 'low_stock' ? 'Low' : 'Order'}
+                          </span>
+                          <span className="text-xs tabular-nums text-muted-foreground">{inv.qty} on hand</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )
+            })()}
           </CardContent>
         </Card>
       </PageContainer>

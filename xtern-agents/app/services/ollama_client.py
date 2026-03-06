@@ -7,6 +7,7 @@ load_dotenv()
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "mistral")
+OLLAMA_VISION_MODEL = os.getenv("OLLAMA_VISION_MODEL", "llava")
 
 
 class OllamaError(RuntimeError):
@@ -53,6 +54,43 @@ def generate(
         return data.get("response", "").strip()
     except Exception as exc:
         raise OllamaError(f"Ollama call failed: {exc}") from exc
+
+
+def generate_vision(
+    prompt: str,
+    image_base64: str,
+    temperature: float = 0.2,
+    num_predict: int = 512,
+) -> str:
+    """
+    Calls Ollama /api/chat with a vision model (e.g. llava) and a base64 image.
+
+    Returns:
+        Raw text response from the vision model.
+    """
+    url = f"{OLLAMA_BASE_URL}/api/chat"
+    payload = {
+        "model": OLLAMA_VISION_MODEL,
+        "messages": [
+            {
+                "role": "user",
+                "content": prompt,
+                "images": [image_base64],
+            }
+        ],
+        "stream": False,
+        "options": {
+            "temperature": temperature,
+            "num_predict": num_predict,
+        },
+    }
+    try:
+        r = requests.post(url, json=payload, timeout=300)
+        r.raise_for_status()
+        data = r.json()
+        return data.get("message", {}).get("content", "").strip()
+    except Exception as exc:
+        raise OllamaError(f"Ollama vision call failed: {exc}") from exc
 
 
 def is_ollama_ready(timeout: int = 5) -> bool:

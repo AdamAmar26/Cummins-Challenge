@@ -238,6 +238,23 @@ export async function fetchCostEstimate(payload: {
   return res.data
 }
 
+// ---- Image Analysis (Vision) ----
+
+export interface ImageAnalysisResult {
+  description: string
+  detected_codes: string[]
+  severity_hint: string
+  is_mock: boolean
+}
+
+export async function analyzeImage(payload: {
+  image_base64: string
+  context?: string
+}): Promise<ImageAnalysisResult> {
+  const res = await api.post('/analyze-image', payload, { timeout: 120_000 })
+  return res.data
+}
+
 // ---- Knowledge / System Stats ----
 
 export async function fetchSystemStats(): Promise<{
