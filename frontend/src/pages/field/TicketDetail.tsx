@@ -115,6 +115,22 @@ export default function TicketDetail() {
 
   useEffect(() => { void load() }, [load])
 
+  // When workflow was started in background (startWorkflow), poll until TRIAGING completes
+  useEffect(() => {
+    if (!ticketId || ticket?.status !== 'TRIAGING') return
+    const poll = async () => {
+      try {
+        const data = await fetchWorkflowLatest(ticketId)
+        setLatest(data)
+        if (data.ticket) setTicket(data.ticket)
+      } catch {
+        // ignore poll errors
+      }
+    }
+    const interval = setInterval(poll, 2000)
+    return () => clearInterval(interval)
+  }, [ticketId, ticket?.status])
+
   useWebSocket('tech', (msg: WsMessage) => {
     if (!ticketId || msg.type !== 'WORKFLOW_EVENT') return
     const wfMsg = msg as WsWorkflowEventMsg

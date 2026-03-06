@@ -47,6 +47,13 @@ api.interceptors.response.use(
   (res) => res,
   (error) => {
     if (!error.response) {
+      const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message))
+      if (isTimeout) {
+        // Request timed out — backend may still be processing; don't say "backend not running"
+        const friendly = new Error('Request timed out. The server may still be processing.')
+        ;(friendly as Error & { isBackendOffline?: boolean; isTimeout?: boolean }).isTimeout = true
+        return Promise.reject(friendly)
+      }
       // Network error / connection refused — backend is not running
       const friendly = new Error(
         'Cannot reach the backend. Make sure the backend server is running at http://localhost:8000.'
@@ -79,7 +86,8 @@ export async function createTicket(payload: {
   assigned_tech?: string
   offline_created?: boolean
 }): Promise<ServiceTicket> {
-  const res = await api.post('/tickets', payload)
+  // Longer timeout when backend may be busy (e.g. still processing previous workflow)
+  const res = await api.post('/tickets', payload, { timeout: 60_000 })
   return res.data
 }
 
@@ -97,6 +105,18 @@ export async function patchTicket(
 }
 
 // ---- Workflow ----
+
+/** Start the workflow in the background; returns immediately so health and other requests stay responsive. */
+export async function startWorkflow(payload: {
+  workflow_id: string
+  ticket_id: string
+  issue_text: string
+  evidence: Record<string, unknown>
+  location_context?: string
+}): Promise<{ workflow_id: string; ticket_id: string; status: string }> {
+  const res = await api.post('/workflow/run/start', payload, { timeout: 15_000 })
+  return res.data
+}
 
 export async function runWorkflow(payload: {
   workflow_id: string

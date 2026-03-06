@@ -45,7 +45,8 @@ All AI runs locally using **[Ollama](https://ollama.ai/)** (open-source) — no 
 ┌──────────────────────────────────────────────────────────────┐
 │  Local Backend  (FastAPI + SQLite)                            │
 │                                                              │
-│  POST /workflow/run                                          │
+│  POST /workflow/run/start  → 202, pipeline runs in background │
+│  POST /workflow/run       → blocks until pipeline completes  │
 │       │                                                      │
 │       ├── KnowledgeAgent  (RAG + ChromaDB vector search)    │
 │       ├── EvidenceAgent   ──► Ollama (llama3 / mistral)     │
@@ -384,7 +385,8 @@ Expected output:
 | `GET` | `/health` | Backend liveness |
 | `GET` | `/health/detailed` | DB + Ollama subsystem health |
 | `GET` | `/stats` | Fault codes, tickets, KB docs, agent list |
-| `POST` | `/workflow/run` | Full 6-agent AI pipeline |
+| `POST` | `/workflow/run/start` | **Start workflow in background** → returns 202 immediately (frontend uses this by default) |
+| `POST` | `/workflow/run` | Full 6-agent AI pipeline (blocks until complete) |
 | `GET` | `/workflow/run/stream` | SSE real-time agent progress |
 | `POST` | `/ingest/telematics` | Auto-create ticket from sensor alarm |
 | `POST` | `/agent/predictive` | Run Predictive Agent standalone |
@@ -402,6 +404,32 @@ Expected output:
 | `WS` | `/ws/{client_id}` | Real-time WebSocket push |
 
 Interactive API docs: **http://localhost:8000/docs**
+
+---
+
+## Team notes: workflow and deployment
+
+**What changed (for everyone touching backend or frontend):**
+
+1. **Workflow runs in the background**  
+   The frontend no longer waits on one long `POST /workflow/run` request. It calls **`POST /workflow/run/start`**, which returns **202** right away while the pipeline runs in a separate backend task. That way `/health` and other requests stay responsive during ticket creation.
+
+2. **Frontend flow**  
+   After creating a ticket, the app calls `startWorkflow()` → gets 202 → navigates to the ticket detail page. The ticket page **polls** `GET /tickets/{id}/workflow/latest` every 2s while status is `TRIAGING` until the workflow finishes and the UI updates.
+
+3. **Deploy order**  
+   If you deploy backend (e.g. Render) and frontend (e.g. Vercel) separately: **deploy the backend first** so it exposes `POST /workflow/run/start`. The frontend expects this endpoint; without it, ticket creation will 404 or fail after submit.
+
+4. **Backend status and timeouts**  
+   - The app **assumes the backend is online** until a health check fails (with retries), so we don’t show “backend not running” on a brief blip.  
+   - Request **timeouts** are treated separately from “backend offline”: if a call times out, the user sees “Request took too long…” and the ticket is saved locally for sync later.
+
+5. **Dashboard after creating a ticket**  
+   The dashboard retries `fetchTickets` once after a short delay if the first attempt fails, so it recovers when the backend was briefly busy finishing a workflow.
+
+**Files to be aware of:**  
+Backend: `xtern-agents/app/main.py` (`/workflow/run/start`, `_execute_workflow_agents`, `_workflow_background`).  
+Frontend: `frontend/src/services/api.ts` (`startWorkflow`), `frontend/src/pages/field/NewTicket.tsx` (uses `startWorkflow`), `frontend/src/pages/field/TicketDetail.tsx` (polling when `TRIAGING`), `frontend/src/hooks/useBackendStatus.ts` (assume online).
 
 ---
 

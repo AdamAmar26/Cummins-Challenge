@@ -27,6 +27,7 @@ import {
   fetchKPIs as apiFetchKPIs,
   // AI workflow writes — always Render/FastAPI:
   runWorkflow,
+  startWorkflow,
   submitApproval,
   fetchWorkflowLatest,
   fetchTicketWorkflowTimeline,
@@ -170,6 +171,7 @@ export async function fetchKPIs(): Promise<KPIs> {
 
 export {
   runWorkflow,
+  startWorkflow,
   submitApproval,
   fetchWorkflowLatest,
   fetchTicketWorkflowTimeline,

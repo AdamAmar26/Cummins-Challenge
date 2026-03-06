@@ -1526,53 +1526,24 @@ def escalate(ticket: Ticket, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------------------
-# Full orchestrated workflow  POST /workflow/run
+# Full orchestrated workflow  POST /workflow/run  and  POST /workflow/run/start (202)
 # ---------------------------------------------------------------------------
 
-@app.post("/workflow/run", response_model=WorkflowRunOutput)
-async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
-    workflow_started = datetime.now(timezone.utc)
-    source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
-    await emit_and_broadcast_workflow_event(
-        db,
-        workflow_id=ticket.workflow_id,
-        ticket_id=ticket.ticket_id,
-        event_type="WORKFLOW_STARTED",
-        stage="workflow",
-        started_at=workflow_started,
-        payload={"source_mode": source_mode, "offline_synced": False},
-    )
-    if FALLBACK_MODE_ENABLED:
-        await emit_and_broadcast_workflow_event(
-            db,
-            workflow_id=ticket.workflow_id,
-            ticket_id=ticket.ticket_id,
-            event_type="FALLBACK_ENGAGED",
-            stage="workflow",
-            payload={"source_mode": "fallback", "reason": "DEMO_FALLBACK_MODE_ENABLED"},
-        )
-
-    # Upsert service ticket record
+async def _execute_workflow_agents(
+    db: Session,
+    ticket: Ticket,
+    workflow_started: datetime,
+) -> WorkflowRunOutput:
+    """Run the agent pipeline (knowledge → evidence → triage → escalation). Caller owns db session."""
     db_ticket = (
         db.query(ServiceTicket)
         .filter(ServiceTicket.ticket_id == ticket.ticket_id)
         .first()
     )
-    if db_ticket:
-        db_ticket.status = "TRIAGING"
-        db_ticket.updated_at = datetime.now(timezone.utc)
-        db.commit()
-    else:
-        db_ticket = ServiceTicket(
-            ticket_id=ticket.ticket_id,
-            workflow_id=ticket.workflow_id,
-            status="TRIAGING",
-            issue_text=ticket.issue_text,
-            location_context=ticket.location_context,
-            evidence_json=json.dumps(ticket.evidence),
-        )
-        db.add(db_ticket)
-        db.commit()
+    if not db_ticket:
+        raise ValueError(f"Ticket {ticket.ticket_id} not found")
+
+    source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
 
     # 0) Knowledge Agent
     fault_codes_in_evidence = []
@@ -1777,14 +1748,14 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depe
             duration_ms=_duration_ms(workflow_started, ended),
             payload={"status": "PENDING_APPROVAL", "source_mode": "fallback", "reason": "LLM_UNAVAILABLE"},
         )
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "error": "LLM_UNAVAILABLE",
-                "message": "AI triage unavailable — ticket escalated to supervisor for manual review.",
-                "ticket_id": ticket.ticket_id,
-                "log_id": esc_log.id,
-            },
+        return WorkflowRunOutput(
+            knowledge=knowledge_out,
+            evidence=evidence_out,
+            triage=None,
+            escalation=esc,
+            status="PENDING_APPROVAL",
+            next_action="AI service unavailable — awaiting supervisor manual review.",
+            source_mode="fallback",
         )
 
     t_end = datetime.now(timezone.utc)
@@ -1914,6 +1885,117 @@ async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depe
         next_action="Proceed with recommended next steps.",
         source_mode=source_mode,
     )
+
+
+async def _workflow_background(ticket_dict: dict, workflow_started_iso: str) -> None:
+    """Run the full workflow in a background task so the request can return immediately."""
+    db = SessionLocal()
+    try:
+        ticket = Ticket(**ticket_dict)
+        workflow_started = datetime.fromisoformat(workflow_started_iso.replace("Z", "+00:00"))
+        await _execute_workflow_agents(db, ticket, workflow_started)
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+    finally:
+        db.close()
+
+
+@app.post("/workflow/run", response_model=WorkflowRunOutput)
+async def run_workflow(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    """Run the full workflow and return the result (blocks until complete)."""
+    workflow_started = datetime.now(timezone.utc)
+    source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
+    await emit_and_broadcast_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="WORKFLOW_STARTED",
+        stage="workflow",
+        started_at=workflow_started,
+        payload={"source_mode": source_mode, "offline_synced": False},
+    )
+    if FALLBACK_MODE_ENABLED:
+        await emit_and_broadcast_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="FALLBACK_ENGAGED",
+            stage="workflow",
+            payload={"source_mode": "fallback", "reason": "DEMO_FALLBACK_MODE_ENABLED"},
+        )
+    db_ticket = (
+        db.query(ServiceTicket)
+        .filter(ServiceTicket.ticket_id == ticket.ticket_id)
+        .first()
+    )
+    if db_ticket:
+        db_ticket.status = "TRIAGING"
+        db_ticket.updated_at = datetime.now(timezone.utc)
+        db.commit()
+    else:
+        db_ticket = ServiceTicket(
+            ticket_id=ticket.ticket_id,
+            workflow_id=ticket.workflow_id,
+            status="TRIAGING",
+            issue_text=ticket.issue_text,
+            location_context=ticket.location_context,
+            evidence_json=json.dumps(ticket.evidence),
+        )
+        db.add(db_ticket)
+        db.commit()
+    return await _execute_workflow_agents(db, ticket, workflow_started)
+
+
+@app.post("/workflow/run/start", status_code=202)
+async def run_workflow_start(ticket: Ticket, db: Session = Depends(get_db), _user=Depends(get_current_user)):
+    """Start the workflow in the background and return immediately. Health and other requests stay responsive."""
+    workflow_started = datetime.now(timezone.utc)
+    source_mode = "fallback" if FALLBACK_MODE_ENABLED else "llm"
+    await emit_and_broadcast_workflow_event(
+        db,
+        workflow_id=ticket.workflow_id,
+        ticket_id=ticket.ticket_id,
+        event_type="WORKFLOW_STARTED",
+        stage="workflow",
+        started_at=workflow_started,
+        payload={"source_mode": source_mode, "offline_synced": False},
+    )
+    if FALLBACK_MODE_ENABLED:
+        await emit_and_broadcast_workflow_event(
+            db,
+            workflow_id=ticket.workflow_id,
+            ticket_id=ticket.ticket_id,
+            event_type="FALLBACK_ENGAGED",
+            stage="workflow",
+            payload={"source_mode": "fallback", "reason": "DEMO_FALLBACK_MODE_ENABLED"},
+        )
+    db_ticket = (
+        db.query(ServiceTicket)
+        .filter(ServiceTicket.ticket_id == ticket.ticket_id)
+        .first()
+    )
+    if db_ticket:
+        db_ticket.status = "TRIAGING"
+        db_ticket.updated_at = datetime.now(timezone.utc)
+        db.commit()
+    else:
+        db_ticket = ServiceTicket(
+            ticket_id=ticket.ticket_id,
+            workflow_id=ticket.workflow_id,
+            status="TRIAGING",
+            issue_text=ticket.issue_text,
+            location_context=ticket.location_context,
+            evidence_json=json.dumps(ticket.evidence),
+        )
+        db.add(db_ticket)
+        db.commit()
+    asyncio.create_task(_workflow_background(ticket.model_dump(), workflow_started.isoformat()))
+    return {
+        "workflow_id": ticket.workflow_id,
+        "ticket_id": ticket.ticket_id,
+        "status": "started",
+    }
 
 
 # ---------------------------------------------------------------------------

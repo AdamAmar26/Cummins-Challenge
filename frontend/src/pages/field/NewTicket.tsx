@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronDown, Zap, Plus, Trash2, AlertCircle, WifiOff, Refr
 import { analyzeImage, type ImageAnalysisResult } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
-import { createTicket, runWorkflow } from '../../services/dataService'
+import { createTicket, startWorkflow } from '../../services/dataService'
 import { enqueue } from '../../services/syncQueue'
 import { db } from '../../services/offlineDb'
 import { AppShell } from '@/components/layout/AppShell'
@@ -688,29 +688,36 @@ export default function NewTicket() {
     try {
       setSubmitStage('Connecting to server…')
       await createTicket({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: false })
-      setSubmitStage('Running AI pipeline… (Knowledge → Evidence → Triage → Escalation)')
-      const result = await runWorkflow({ workflow_id, ticket_id, issue_text: issueText, evidence, location_context: location || undefined })
-      if (result.status === 'PENDING_APPROVAL') {
-        navigate(`/field/ticket/${ticket_id}/wait`, { state: { result, ticket_id } })
-      } else {
-        navigate(`/field/ticket/${ticket_id}`, { state: { result } })
-      }
+      setSubmitStage('Starting AI pipeline…')
+      await startWorkflow({ workflow_id, ticket_id, issue_text: issueText, evidence, location_context: location || undefined })
+      setSubmitting(false)
+      setSubmitStage(null)
+      setSlowSubmit(false)
+      clearTimeout(slowTimer)
+      navigate(`/field/ticket/${ticket_id}`)
+      return
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { error?: string } } }
       if (axiosErr?.response?.status === 503 && axiosErr?.response?.data?.error === 'LLM_UNAVAILABLE') {
         navigate(`/field/ticket/${ticket_id}/wait`, { state: { result: { evidence: null, triage: null, escalation: { escalation_required: true, reason_codes: ['LLM_UNAVAILABLE'], required_role: 'supervisor', approval_required_for_actions: [] }, status: 'PENDING_APPROVAL', next_action: 'AI service unavailable — awaiting supervisor manual review.' }, ticket_id } })
         return
       }
-      // Save offline if backend is unreachable
+      // Save offline if backend is unreachable or request timed out
       await db.tickets.add({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, status: 'DRAFT', assigned_tech: user?.name, offline_created: true, created_at: new Date().toISOString(), synced: false })
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
-      const isOffline = (err as Error & { isBackendOffline?: boolean })?.isBackendOffline
+      const errWithFlags = err as Error & { isBackendOffline?: boolean; isTimeout?: boolean }
+      const isOffline = errWithFlags?.isBackendOffline
+      const isTimeout = errWithFlags?.isTimeout
       const isHostedApp = typeof window !== 'undefined' && !/^localhost$|^127\.0\.0\.1$/i.test(window.location.hostname)
-      setError(isOffline
-        ? isHostedApp
-          ? 'Backend unreachable. When using the hosted app, run the backend locally (START_BACKEND.ps1) or use a shared backend. Ticket saved locally and will sync when the backend is available.'
-          : 'Backend not responding. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
-        : 'Backend error — ticket saved locally and will sync when connection is restored.')
+      setError(
+        isTimeout
+          ? 'Request took too long — the backend may still be processing your ticket. Check the dashboard in a moment; ticket saved locally and will sync.'
+          : isOffline
+            ? isHostedApp
+              ? 'Backend unreachable. When using the hosted app, run the backend locally (START_BACKEND.ps1) or use a shared backend. Ticket saved locally and will sync when the backend is available.'
+              : 'Backend not responding. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
+            : 'Backend error — ticket saved locally and will sync when connection is restored.'
+      )
       setTimeout(() => navigate('/field'), 3000)
     } finally {
       clearTimeout(slowTimer)
