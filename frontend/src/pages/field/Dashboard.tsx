@@ -347,7 +347,7 @@ export default function FieldDashboard() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {sysStats.agents.map(agent => (
+                {(sysStats.agents ?? []).map(agent => (
                   <Badge key={agent} variant="secondary" className="text-[10px] font-mono">
                     {agent}
                   </Badge>

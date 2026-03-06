@@ -6,12 +6,9 @@
 
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $agentsDir   = Join-Path $projectRoot "xtern-agents"
-$pythonExe   = "C:\Users\Mian.Abdullah\AppData\Local\Python\pythoncore-3.11-64\python.exe"
-
-if (-not (Test-Path $pythonExe)) {
-    $pythonExe = (Get-Command python -ErrorAction SilentlyContinue).Source
-}
-if (-not $pythonExe) { Write-Host "Python not found!" -ForegroundColor Red; exit 1 }
+$pythonExe   = (Get-Command python -ErrorAction SilentlyContinue).Source
+if (-not $pythonExe) { $pythonExe = (Get-Command py -ErrorAction SilentlyContinue).Source }
+if (-not $pythonExe) { Write-Host "Python not found! Install Python and ensure it is in PATH." -ForegroundColor Red; exit 1 }
 
 # Kill old instance on port 8000
 Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue |

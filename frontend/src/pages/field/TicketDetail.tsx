@@ -28,6 +28,8 @@ export default function TicketDetail() {
   const { ticketId } = useParams<{ ticketId: string }>()
   const location = useLocation()
   const navigate = useNavigate()
+  const isSupervisorView = location.pathname.startsWith('/supervisor')
+  const backTo = isSupervisorView ? '/supervisor' : '/field'
 
   const [ticket, setTicket] = useState<ServiceTicket | null>(null)
   const [latest, setLatest] = useState<WorkflowLatestView | null>(null)
@@ -160,7 +162,7 @@ export default function TicketDetail() {
   const BackHeader = () => (
     <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur">
       <div className="flex h-14 items-center gap-3 px-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/field')} aria-label="Back to dashboard" className="h-9 w-9">
+        <Button variant="ghost" size="icon" onClick={() => navigate(backTo)} aria-label="Back to dashboard" className="h-9 w-9">
           <ChevronLeft className="h-5 w-5" aria-hidden="true" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -199,7 +201,7 @@ export default function TicketDetail() {
               <p className="font-medium">{isNotFound ? 'Ticket not found' : 'Connection error'}</p>
               <p className="text-sm text-muted-foreground">{fetchError}</p>
               {isNotFound
-                ? <Button variant="outline" onClick={() => navigate('/field')} className="gap-1.5"><ChevronLeft className="h-4 w-4" />Dashboard</Button>
+                ? <Button variant="outline" onClick={() => navigate(backTo)} className="gap-1.5"><ChevronLeft className="h-4 w-4" />Dashboard</Button>
                 : <Button variant="outline" onClick={() => { setLoading(true); void load() }} className="gap-1.5"><RefreshCw className="h-4 w-4" />Retry</Button>}
             </CardContent>
           </Card>
@@ -358,7 +360,7 @@ export default function TicketDetail() {
               </CardHeader>
               <CardContent className="pt-0">
                 <ol className="space-y-2">
-                  {workflowResult.triage.suspected_root_causes.map((cause, i) => (
+                  {(workflowResult.triage.suspected_root_causes ?? []).map((cause, i) => (
                     <li key={i} className="flex items-start gap-2.5 text-sm">
                       <span className="flex-shrink-0 w-5 h-5 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center">{i + 1}</span>
                       {cause}
@@ -373,7 +375,7 @@ export default function TicketDetail() {
                 <CardTitle className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recommended Steps</CardTitle>
               </CardHeader>
               <CardContent className="pt-0 space-y-1.5">
-                {workflowResult.triage.recommended_next_steps.map((step, i) => (
+                {(workflowResult.triage.recommended_next_steps ?? []).map((step, i) => (
                   <button
                     key={i}
                     onClick={() => toggleStep(i)}
@@ -394,13 +396,13 @@ export default function TicketDetail() {
               </CardContent>
             </Card>
 
-            {workflowResult.triage.safety_notes.length > 0 && (
+            {(workflowResult.triage.safety_notes ?? []).length > 0 && (
               <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   <p className="font-semibold mb-1">Safety Notes</p>
                   <ul className="space-y-0.5 text-sm">
-                    {workflowResult.triage.safety_notes.map((note, i) => <li key={i}>• {note}</li>)}
+                    {(workflowResult.triage.safety_notes ?? []).map((note, i) => <li key={i}>• {note}</li>)}
                   </ul>
                 </AlertDescription>
               </Alert>
@@ -425,7 +427,7 @@ export default function TicketDetail() {
                 <AlertDescription>
                   <p className="font-bold mb-1.5">Supervisor Approval Required</p>
                   <div className="flex flex-wrap gap-1 mb-3">
-                    {workflowResult.escalation.reason_codes.map(code => (
+                    {(workflowResult.escalation.reason_codes ?? []).map(code => (
                       <Badge key={code} variant="destructive" className="text-[10px] font-mono">{code}</Badge>
                     ))}
                   </div>
@@ -486,7 +488,7 @@ export default function TicketDetail() {
                       </span>
                     </div>
                   )}
-                  {predictive.findings.map((finding, i) => (
+                  {(predictive.findings ?? []).map((finding, i) => (
                     <div key={i} className={cn(
                       'p-2.5 rounded-md border-l-2 text-sm',
                       finding.severity === 'critical' ? 'border-l-destructive bg-destructive/5' :
@@ -502,14 +504,14 @@ export default function TicketDetail() {
                       <p className="text-xs font-medium mt-1">→ {finding.recommended_action}</p>
                     </div>
                   ))}
-                  {predictive.findings.length === 0 && (
+                  {(predictive.findings ?? []).length === 0 && (
                     <p className="text-sm text-muted-foreground">No critical predictive findings detected.</p>
                   )}
-                  {predictive.proactive_recommendations.length > 0 && (
+                  {(predictive.proactive_recommendations ?? []).length > 0 && (
                     <div className="mt-2">
                       <p className="text-xs font-semibold uppercase text-muted-foreground mb-1.5">Proactive Recommendations</p>
                       <ul className="space-y-1">
-                        {predictive.proactive_recommendations.map((rec, i) => (
+                        {(predictive.proactive_recommendations ?? []).map((rec, i) => (
                           <li key={i} className="flex items-start gap-2 text-xs">
                             <Zap className="h-3.5 w-3.5 text-primary flex-shrink-0 mt-0.5" />
                             {rec}
@@ -574,7 +576,7 @@ export default function TicketDetail() {
                     <div>
                       <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Estimated Parts</p>
                       <div className="space-y-2">
-                        {costEstimate.matched_parts.map((part, i) => (
+                        {(costEstimate.matched_parts ?? []).map((part, i) => (
                           <div key={i} className="flex items-start justify-between gap-2 py-1.5 border-b border-border last:border-0">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-1.5">
@@ -595,9 +597,9 @@ export default function TicketDetail() {
                       </div>
                     </div>
                   )}
-                  {costEstimate.notes.length > 0 && (
+                  {(costEstimate.notes ?? []).length > 0 && (
                     <ul className="space-y-0.5">
-                      {costEstimate.notes.map((n, i) => (
+                      {(costEstimate.notes ?? []).map((n, i) => (
                         <li key={i} className="text-xs text-muted-foreground">• {n}</li>
                       ))}
                     </ul>

@@ -470,7 +470,7 @@ export default function NewTicket() {
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
       const isOffline = (err as Error & { isBackendOffline?: boolean })?.isBackendOffline
       setError(isOffline
-        ? 'Backend is not running. Run START_BACKEND.ps1, then retry. Ticket saved locally for sync.'
+        ? 'Backend not responding. If START_BACKEND.ps1 is running, check its window for errors. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
         : 'Backend error — ticket saved locally and will sync when connection is restored.')
       setTimeout(() => navigate('/field'), 3000)
     } finally {
@@ -555,7 +555,7 @@ export default function NewTicket() {
             <Alert className="border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200">
               <AlertDescription className="flex items-center gap-2 text-sm">
                 <RefreshCw className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
-                Backend is waking up (free tier) — please keep this page open. Usually takes 30–60 seconds on first use.
+                Backend is still processing… First request can take 30–60 seconds. Keep this page open.
               </AlertDescription>
             </Alert>
           )}

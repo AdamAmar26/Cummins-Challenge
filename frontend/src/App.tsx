@@ -163,6 +163,16 @@ export default function App() {
               </RequireRole>
             }
           />
+          <Route
+            path="/supervisor/ticket/:ticketId"
+            element={
+              <RequireRole role="supervisor">
+                <ErrorBoundary fallbackTitle="Ticket details failed to load">
+                  <TicketDetail />
+                </ErrorBoundary>
+              </RequireRole>
+            }
+          />
 
           {/* ── 404 ── */}
           <Route path="*" element={<NotFound />} />
