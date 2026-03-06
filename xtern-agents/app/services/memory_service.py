@@ -67,7 +67,7 @@ def _query_historical_tickets(
     """
     try:
         from app.db.models import ServiceTicket
-        from sqlalchemy import or_, and_
+        from sqlalchemy import or_
         from datetime import timedelta
 
         cutoff = datetime.now(timezone.utc) - timedelta(days=days_lookback)
