@@ -29,7 +29,7 @@ export function CumminsLogo({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 200 48"
+      viewBox="0 0 240 48"
       height={height}
       className={cn('flex-shrink-0', className)}
       role="img"
@@ -50,7 +50,7 @@ export function CumminsLogo({
       </text>
       {/* Registration mark */}
       <text
-        x="193"
+        x="222"
         y="14"
         fontFamily="'Helvetica Neue', Helvetica, Arial, sans-serif"
         fontWeight="400"

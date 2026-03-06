@@ -25,10 +25,10 @@ const VALUES = [
 ]
 
 const STATS = [
-  { value: '100+', label: 'years of experience', desc: 'Cummins engineering heritage powers every AI decision.' },
-  { value: '93%', label: 'first-time fix rate', desc: 'AI-guided diagnostics get it right the first time.' },
+  { value: '100+', label: 'years of engineering', desc: 'Founded in 1919 in Columbus, Indiana.' },
+  { value: '1M+', label: 'connected engines', desc: 'Remote diagnostics via Connected Solutions®.' },
   { value: '$34.1B', label: 'revenue (2024)', desc: 'The financial strength behind continuous innovation.' },
-  { value: '7,200+', label: 'dealers worldwide', desc: 'Global service network supporting the platform.' },
+  { value: '190+', label: 'countries & territories', desc: 'Global footprint with 69,600 employees.' },
 ]
 
 const FEATURES = [
@@ -58,20 +58,20 @@ const LEADERS = [
   {
     name: 'Jennifer Rumsey',
     title: 'Chair & Chief Executive Officer',
-    bio: 'Mechanical engineering from Purdue and MIT. 20+ years at Cummins. First woman CEO since the 1919 founding. Led the company to $34.1B record revenue in 2024.',
+    bio: 'Mechanical engineering from Purdue and MIT. Joined Cummins in 2000 and held roles including VP & CTO and President & COO before becoming the first woman Chair & CEO in August 2023.',
     initials: 'JR',
   },
   {
     name: 'Bonnie Fetch',
     title: 'EVP & President, Operations',
-    bio: '20+ years of experience across manufacturing and distribution. Leads Cummins\' global operational excellence and supply chain strategy.',
+    bio: 'Appointed March 2025. Brings 20 years of leadership experience, including roles at Caterpillar and Cummins in general management, HR, and supply chain since joining in 2018.',
     initials: 'BF',
   },
   {
-    name: 'Sharon Barner',
-    title: 'VP & Chief Administration Officer',
-    bio: 'Oversees communications, marketing, government relations, and legal functions globally. Champion of Cummins\' diversity and inclusion programs.',
-    initials: 'SB',
+    name: 'Nicole Lamb-Hale',
+    title: 'VP & Chief Administrative Officer',
+    bio: 'Leads global communications, marketing, government relations, and legal functions. Succeeded Sharon Barner as CAO in 2025.',
+    initials: 'NL',
   },
 ]
 

@@ -224,7 +224,7 @@ export default function Contact() {
                   500 Jackson Street, Columbus, Indiana 47201
                 </p>
                 <p className="mt-1 text-sm text-neutral-400">
-                  Designed by Kevin Roche &mdash; Est. 1983 &mdash; Renovated 2024 by HOK
+                  Designed by Kevin Roche John Dinkeloo and Associates
                 </p>
               </div>
             </div>

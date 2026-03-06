@@ -90,15 +90,15 @@ const SERVICES = [
     title: 'Predictive Diagnostics',
     icon: Activity,
     description:
-      'Connected Solutions® integration with predictive failure alerts up to 90 days in advance across 1M+ engines.',
+      'Connected Solutions® integration with predictive failure alerts and remote diagnostics across a million-plus connected engines.',
   },
 ]
 
 const HARMONY_STATS = [
   { value: '< 5 min', label: 'AI triage time' },
-  { value: '93%', label: 'First-time fix rate' },
+  { value: '4', label: 'Specialized AI agents' },
   { value: '24/7', label: 'Real-time monitoring' },
-  { value: '4 agents', label: 'In the AI pipeline' },
+  { value: '100%', label: 'Auditable decisions' },
 ]
 
 const MILESTONES = [
