@@ -69,27 +69,22 @@ class EstimatedPart(BaseModel):
     unit_cost_usd: float
     quantity: int = 1
     labor_hours: float
-    labor_cost_usd: float
-    total_cost_usd: float
     system: str
     notes: Optional[str] = None
-    applicable_fault_codes: list[str] = []
+    applicable_codes: list[str] = []
 
 
 class CostEstimationOutput(BaseModel):
     fault_codes_analyzed: list[str] = []
-    estimated_parts: list[EstimatedPart] = []
-    estimated_labor_hours: float = 0.0
-    estimated_parts_cost_usd: float = 0.0
-    estimated_labor_cost_usd: float = 0.0
-    estimated_total_usd: float = 0.0
+    matched_parts: list[EstimatedPart] = []
+    unmatched_codes: list[str] = []
+    labor_hours_total: float = 0.0
+    parts_cost_usd: float = 0.0
+    labor_cost_usd: float = 0.0
+    total_estimated_cost_usd: float = 0.0
+    labor_rate_per_hour: float = 125.0
     confidence: str = "low"  # low | medium | high
-    disclaimer: str = (
-        "Cost estimates are approximate and based on typical list prices. "
-        "Actual costs depend on specific failure mode, vehicle age, regional dealer pricing, "
-        "and whether additional damage is discovered during repair. "
-        "Always get a formal quote from a certified Cummins dealer."
-    )
+    notes: list[str] = []
     catalog_available: bool = False
 
 
@@ -119,84 +114,95 @@ def run_cost_agent(
     seen_part_names: set[str] = set()
     parts: list[EstimatedPart] = []
 
+    matched_code_set: set[str] = set()
     for code in fault_codes:
-        code = str(code).strip()
-        matched_parts = _CODE_TO_PARTS.get(code, [])
-        for part in matched_parts:
+        code_str = str(code).strip()
+        catalog_parts = _CODE_TO_PARTS.get(code_str, [])
+        if catalog_parts:
+            matched_code_set.add(code_str)
+        for part in catalog_parts:
             name = part["part_name"]
             if name in seen_part_names:
                 continue
             seen_part_names.add(name)
-
-            labor_cost = round(part.get("labor_hours", 0) * labor_rate, 2)
-            parts_cost = round(part.get("unit_cost_usd", 0), 2)
-            total = round(parts_cost + labor_cost, 2)
-
             parts.append(EstimatedPart(
                 part_name=name,
                 part_numbers=part.get("part_numbers", []),
-                unit_cost_usd=parts_cost,
+                unit_cost_usd=round(part.get("unit_cost_usd", 0), 2),
                 quantity=1,
                 labor_hours=part.get("labor_hours", 0),
-                labor_cost_usd=labor_cost,
-                total_cost_usd=total,
                 system=part.get("_system", "unknown"),
                 notes=part.get("notes"),
-                applicable_fault_codes=part.get("applicable_codes", []),
+                applicable_codes=part.get("applicable_codes", []),
             ))
+
+    unmatched = [str(c) for c in fault_codes if str(c).strip() not in matched_code_set]
 
     if not parts:
         return CostEstimationOutput(
             fault_codes_analyzed=fault_codes,
+            unmatched_codes=unmatched,
             catalog_available=True,
             confidence="low",
+            notes=["No catalog entries found for the provided fault codes. Consult dealer for pricing."],
         )
 
-    # Sort by total cost descending (most expensive first)
-    parts.sort(key=lambda p: p.total_cost_usd, reverse=True)
+    # Sort by unit cost descending (most expensive first)
+    parts.sort(key=lambda p: p.unit_cost_usd, reverse=True)
 
-    # For high-risk codes, only show parts most directly applicable
+    # For high-risk, cap list at 6 most critical parts
     if risk_level == "high" and len(parts) > 6:
         parts = parts[:6]
 
-    total_labor_hours = sum(p.labor_hours for p in parts)
-    total_parts_cost = sum(p.unit_cost_usd for p in parts)
-    total_labor_cost = sum(p.labor_cost_usd for p in parts)
+    total_labor_hours = round(sum(p.labor_hours for p in parts), 1)
+    total_parts_cost = round(sum(p.unit_cost_usd * p.quantity for p in parts), 2)
+    total_labor_cost = round(total_labor_hours * labor_rate, 2)
     total_cost = round(total_parts_cost + total_labor_cost, 2)
 
-    # Confidence based on evidence quality
-    if len(fault_codes) >= 2 and risk_level == "high":
-        confidence = "medium"
-    elif len(fault_codes) == 1:
+    # Confidence based on match rate
+    match_rate = len(matched_code_set) / max(len(fault_codes), 1)
+    if match_rate >= 0.8 and risk_level in ("high", "medium"):
+        confidence = "high"
+    elif match_rate >= 0.5:
         confidence = "medium"
     else:
         confidence = "low"
 
+    cost_notes = [
+        "Estimates based on typical list prices. Actual costs may vary by region and dealer.",
+        "Always obtain a formal quote from a certified Cummins dealer before ordering.",
+    ]
+    if unmatched:
+        cost_notes.append(f"Fault codes without catalog match: {', '.join(unmatched)}")
+
     return CostEstimationOutput(
-        fault_codes_analyzed=fault_codes,
-        estimated_parts=parts,
-        estimated_labor_hours=round(total_labor_hours, 1),
-        estimated_parts_cost_usd=round(total_parts_cost, 2),
-        estimated_labor_cost_usd=round(total_labor_cost, 2),
-        estimated_total_usd=total_cost,
+        fault_codes_analyzed=list(fault_codes),
+        matched_parts=parts,
+        unmatched_codes=unmatched,
+        labor_hours_total=total_labor_hours,
+        parts_cost_usd=total_parts_cost,
+        labor_cost_usd=total_labor_cost,
+        total_estimated_cost_usd=total_cost,
+        labor_rate_per_hour=float(labor_rate),
         confidence=confidence,
+        notes=cost_notes,
         catalog_available=True,
     )
 
 
 def format_cost_context_block(output: CostEstimationOutput) -> str:
     """Format cost estimation as a compact context block for prompt injection."""
-    if not output.catalog_available or not output.estimated_parts:
+    if not output.catalog_available or not output.matched_parts:
         return ""
 
     lines = ["\nPARTS & COST ESTIMATE (informational):"]
-    for p in output.estimated_parts[:4]:  # Top 4 most expensive
+    for p in output.matched_parts[:4]:  # Top 4 most expensive
         lines.append(
             f"  • {p.part_name} ({p.system}): "
-            f"${p.unit_cost_usd:.0f} parts + {p.labor_hours}h labor = ${p.total_cost_usd:.0f}"
+            f"${p.unit_cost_usd:.0f} parts + {p.labor_hours}h labor"
         )
     lines.append(
-        f"  Total estimate range: ${output.estimated_total_usd:.0f} "
-        f"({output.estimated_labor_hours}h labor, confidence: {output.confidence})"
+        f"  Total estimate: ${output.total_estimated_cost_usd:.0f} "
+        f"({output.labor_hours_total}h labor @ ${output.labor_rate_per_hour:.0f}/hr, confidence: {output.confidence})"
     )
     return "\n".join(lines)
