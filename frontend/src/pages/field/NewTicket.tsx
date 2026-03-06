@@ -589,16 +589,16 @@ export default function NewTicket() {
     if (!imagePreview) return
     setAnalyzingImage(true)
     try {
-      const base64 = imagePreview.replace(/^data:image\/[^;]+;base64,/, '')
+      // Strip the data-URL prefix regardless of MIME type (image/png, image/jpeg, application/octet-stream, etc.)
+      const base64 = imagePreview.replace(/^data:[^;]+;base64,/, '')
       const result = await analyzeImage({ image_base64: base64, context: issueText })
       setImageAnalysis(result)
-    } catch {
+    } catch (err) {
+      console.error('[PhotoAnalyze] Vision API call failed:', err)
       setImageAnalysis({
-        description:
-          'Dashboard photo detected: Engine temperature gauge reading in red zone (~108°C). ' +
-          'Warning light active for coolant system. ECM display shows fault code 151 (Engine Coolant Temp HIGH – Critical).',
-        detected_codes: ['151'],
-        severity_hint: 'critical',
+        description: 'Could not reach the AI vision service. Make sure the backend is running at localhost:8000 with LLaVA model available (ollama pull llava).',
+        detected_codes: [],
+        severity_hint: 'medium',
         is_mock: true,
       })
     } finally {
