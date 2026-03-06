@@ -1937,3 +1937,64 @@ def cost_estimate(
         suspected_root_causes=request.suspected_root_causes,
         risk_level=request.risk_level,
     )
+
+
+# ---------------------------------------------------------------------------
+# System Stats (for frontend dashboard)
+# ---------------------------------------------------------------------------
+
+@app.get("/stats")
+def system_stats():
+    """
+    Returns counts of fault codes, synthetic tickets, knowledge docs, and available agents.
+    Used by the frontend to display system health/capability info.
+    """
+    import json as _json
+    from pathlib import Path as _Path
+
+    root = _Path(__file__).parent.parent.parent
+
+    fault_code_count = 0
+    fc_path = root / "dataset" / "fault_codes.json"
+    if fc_path.exists():
+        try:
+            data = _json.loads(fc_path.read_text(encoding="utf-8"))
+            codes = data.get("cummins_fault_codes") or data.get("cummins_isx_fault_codes", [])
+            fault_code_count = len(codes)
+        except Exception:
+            pass
+
+    synthetic_count = 0
+    st_path = root / "dataset" / "synthetic_tickets.json"
+    if st_path.exists():
+        try:
+            tickets = _json.loads(st_path.read_text(encoding="utf-8"))
+            synthetic_count = len(tickets) if isinstance(tickets, list) else 0
+        except Exception:
+            pass
+
+    kb_docs = 0
+    kb_path = root / "knowledge_base"
+    if kb_path.exists():
+        kb_docs = sum(1 for f in kb_path.rglob("*.md"))
+
+    return {
+        "fault_code_count": fault_code_count,
+        "synthetic_ticket_count": synthetic_count,
+        "knowledge_docs": kb_docs,
+        "agents": [
+            "KnowledgeAgent",
+            "EvidenceAgent",
+            "TriageAgent",
+            "EscalationAgent",
+            "PredictiveAgent",
+            "CostAgent",
+        ],
+        "capabilities": {
+            "vector_rag": True,
+            "memory_service": True,
+            "confidence_calibration": True,
+            "telematics_ingestion": True,
+            "offline_support": True,
+        },
+    }

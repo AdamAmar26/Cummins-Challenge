@@ -2,14 +2,19 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import {
   ChevronLeft, AlertTriangle, CheckSquare, Square, ShieldAlert, Clock, RefreshCw, FileSearch, Check,
+  Activity, DollarSign, Cpu, Zap, TrendingUp, Package,
 } from 'lucide-react'
 import { fetchTicketDetail, fetchTicketWorkflowTimeline, fetchWorkflowLatest, patchTicket } from '../../services/dataService'
+import { fetchPredictiveInsights, fetchCostEstimate } from '../../services/api'
 import { useWebSocket } from '../../hooks/useWebSocket'
 import { ConfidenceMeter } from '../../components/ConfidenceMeter'
 import { RiskBadge } from '../../components/RiskBadge'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonCard } from '../../components/Skeleton'
-import type { ServiceTicket, TicketStatus, WorkflowEventView, WorkflowLatestView, WorkflowResult, WsMessage, WsWorkflowEventMsg } from '../../types'
+import type {
+  ServiceTicket, TicketStatus, WorkflowEventView, WorkflowLatestView, WorkflowResult,
+  WsMessage, WsWorkflowEventMsg, PredictiveAgentOutput, CostEstimationOutput,
+} from '../../types'
 import { AppShell } from '@/components/layout/AppShell'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { Button } from '@/components/ui/button'
@@ -34,8 +39,34 @@ export default function TicketDetail() {
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set())
   const [startingWork, setStartingWork] = useState(false)
   const [resolving, setResolving] = useState(false)
+  const [predictive, setPredictive] = useState<PredictiveAgentOutput | null>(null)
+  const [costEstimate, setCostEstimate] = useState<CostEstimationOutput | null>(null)
+  const [loadingPredictive, setLoadingPredictive] = useState(false)
+  const [loadingCost, setLoadingCost] = useState(false)
 
   const passedResult = location.state?.result as WorkflowResult | undefined
+
+  const loadAgentInsights = useCallback(async (
+    evidence: Record<string, unknown>,
+    faultCodes: string[],
+    equipmentId?: string | null,
+    riskLevel?: string,
+    rootCauses?: string[],
+  ) => {
+    setLoadingPredictive(true)
+    setLoadingCost(true)
+    try {
+      const [pred, cost] = await Promise.allSettled([
+        fetchPredictiveInsights({ evidence, equipment_id: equipmentId, fault_codes: faultCodes }),
+        fetchCostEstimate({ fault_codes: faultCodes, suspected_root_causes: rootCauses, risk_level: riskLevel }),
+      ])
+      if (pred.status === 'fulfilled') setPredictive(pred.value)
+      if (cost.status === 'fulfilled') setCostEstimate(cost.value)
+    } finally {
+      setLoadingPredictive(false)
+      setLoadingCost(false)
+    }
+  }, [])
 
   const load = useCallback(async () => {
     if (!ticketId) return
@@ -51,8 +82,9 @@ export default function TicketDetail() {
         return
       }
       setTicket(ticketData.ticket)
+      let latestData: WorkflowLatestView | null = null
       try {
-        const latestData = await fetchWorkflowLatest(ticketId)
+        latestData = await fetchWorkflowLatest(ticketId)
         setLatest(latestData)
         if (latestData.ticket) setTicket(latestData.ticket)
       } catch { /* non-fatal */ }
@@ -61,6 +93,19 @@ export default function TicketDetail() {
         setTimelineWorkflowId(timelineData.workflow_id)
         setTimelineEvents(timelineData.events)
       } catch { /* non-fatal */ }
+      // Load predictive + cost insights if triage data is available
+      const triageOut = latestData?.outputs?.triage
+      if (triageOut) {
+        const evidence = (() => { try { return JSON.parse(ticketData.ticket.evidence_json || '{}') as Record<string, unknown> } catch { return {} } })()
+        const faultCodes = (evidence.fault_codes as string[] | undefined) ?? []
+        void loadAgentInsights(
+          evidence,
+          faultCodes,
+          ticketData.ticket.equipment_id,
+          triageOut.risk_level,
+          triageOut.suspected_root_causes,
+        )
+      }
     } finally { setLoading(false) }
   }, [ticketId])
 
@@ -396,6 +441,183 @@ export default function TicketDetail() {
               </Alert>
             )}
           </>
+        )}
+
+        {/* Predictive Maintenance Insights */}
+        {(loadingPredictive || predictive) && (
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-primary" aria-hidden="true" />
+                <CardTitle className="text-sm font-semibold">Predictive Maintenance Insights</CardTitle>
+                {predictive && (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'ml-auto text-[10px] font-semibold uppercase',
+                      predictive.overall_health === 'critical' ? 'border-destructive/40 bg-destructive/10 text-destructive' :
+                      predictive.overall_health === 'poor' ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300' :
+                      predictive.overall_health === 'fair' ? 'border-yellow-300 bg-yellow-50 text-yellow-700' :
+                      'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    )}
+                  >
+                    {predictive.overall_health} health
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Open-source AI agent analyzing sensor thresholds, maintenance schedules, and fault history
+              </p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {loadingPredictive && !predictive && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  Running predictive analysis…
+                </div>
+              )}
+              {predictive && (
+                <div className="space-y-3">
+                  {predictive.estimated_days_to_failure != null && (
+                    <div className="flex items-center gap-2 p-2.5 rounded-md bg-destructive/10 border border-destructive/20">
+                      <TrendingUp className="h-4 w-4 text-destructive flex-shrink-0" />
+                      <span className="text-sm font-medium text-destructive">
+                        Estimated time to failure: ~{predictive.estimated_days_to_failure} days
+                      </span>
+                    </div>
+                  )}
+                  {predictive.findings.map((finding, i) => (
+                    <div key={i} className={cn(
+                      'p-2.5 rounded-md border-l-2 text-sm',
+                      finding.severity === 'critical' ? 'border-l-destructive bg-destructive/5' :
+                      finding.severity === 'high' ? 'border-l-amber-500 bg-amber-50/50 dark:bg-amber-950/20' :
+                      finding.severity === 'medium' ? 'border-l-yellow-400 bg-yellow-50/50 dark:bg-yellow-950/20' :
+                      'border-l-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20'
+                    )}>
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <Badge variant="outline" className="text-[9px] font-mono uppercase py-0">{finding.category.replace(/_/g, ' ')}</Badge>
+                        <span className="font-semibold">{finding.title}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{finding.detail}</p>
+                      <p className="text-xs font-medium mt-1">→ {finding.recommended_action}</p>
+                    </div>
+                  ))}
+                  {predictive.findings.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No critical predictive findings detected.</p>
+                  )}
+                  {predictive.proactive_recommendations.length > 0 && (
+                    <div className="mt-2">
+                      <p className="text-xs font-semibold uppercase text-muted-foreground mb-1.5">Proactive Recommendations</p>
+                      <ul className="space-y-1">
+                        {predictive.proactive_recommendations.map((rec, i) => (
+                          <li key={i} className="flex items-start gap-2 text-xs">
+                            <Zap className="h-3.5 w-3.5 text-primary flex-shrink-0 mt-0.5" />
+                            {rec}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Parts & Cost Estimation */}
+        {(loadingCost || costEstimate) && (
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-primary" aria-hidden="true" />
+                <CardTitle className="text-sm font-semibold">Parts & Cost Estimate</CardTitle>
+                {costEstimate && (
+                  <Badge variant="outline" className="ml-auto text-[10px] font-mono">
+                    {costEstimate.confidence} confidence
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Rule-based agent matching fault codes to Cummins service parts catalog
+              </p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {loadingCost && !costEstimate && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  Estimating repair costs…
+                </div>
+              )}
+              {costEstimate && (
+                <div className="space-y-3">
+                  {/* Cost summary */}
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { label: 'Parts', value: `$${costEstimate.parts_cost_usd.toLocaleString()}` },
+                      { label: 'Labor', value: `$${costEstimate.labor_cost_usd.toLocaleString()}` },
+                      { label: 'Total', value: `$${costEstimate.total_estimated_cost_usd.toLocaleString()}`, highlight: true },
+                    ].map(item => (
+                      <div key={item.label} className={cn(
+                        'rounded-md p-2.5 text-center',
+                        item.highlight ? 'bg-primary/10 border border-primary/20' : 'bg-muted/50'
+                      )}>
+                        <p className="text-xs text-muted-foreground">{item.label}</p>
+                        <p className={cn('text-base font-bold tabular-nums', item.highlight && 'text-primary')}>{item.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {costEstimate.labor_hours_total.toFixed(1)} hrs labor @ ${costEstimate.labor_rate_per_hour}/hr
+                  </p>
+                  {/* Parts list */}
+                  {costEstimate.matched_parts.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold uppercase text-muted-foreground mb-2">Estimated Parts</p>
+                      <div className="space-y-2">
+                        {costEstimate.matched_parts.map((part, i) => (
+                          <div key={i} className="flex items-start justify-between gap-2 py-1.5 border-b border-border last:border-0">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <Package className="h-3 w-3 text-muted-foreground flex-shrink-0" />
+                                <span className="text-xs font-medium truncate">{part.part_name}</span>
+                              </div>
+                              {part.part_numbers.length > 0 && (
+                                <p className="text-[10px] text-muted-foreground font-mono mt-0.5">#{part.part_numbers[0]}</p>
+                              )}
+                              {part.notes && <p className="text-[10px] text-muted-foreground mt-0.5">{part.notes}</p>}
+                            </div>
+                            <div className="text-right flex-shrink-0">
+                              <p className="text-xs font-semibold">${(part.unit_cost_usd * part.quantity).toLocaleString()}</p>
+                              <p className="text-[10px] text-muted-foreground">{part.labor_hours}h labor</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {costEstimate.notes.length > 0 && (
+                    <ul className="space-y-0.5">
+                      {costEstimate.notes.map((n, i) => (
+                        <li key={i} className="text-xs text-muted-foreground">• {n}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Telematics source badge */}
+        {ticket?.source === 'telematics' && (
+          <Alert className="border-primary/30 bg-primary/5">
+            <Cpu className="h-4 w-4 text-primary" />
+            <AlertDescription className="text-sm">
+              <span className="font-semibold">Auto-ingested via Telematics</span> — This ticket was automatically created
+              by the Cummins Connected Solutions telematics integration when sensor alarm thresholds were breached.
+              {ticket.equipment_id && <span className="ml-1 font-mono text-xs">Equipment: {ticket.equipment_id}</span>}
+            </AlertDescription>
+          </Alert>
         )}
 
         {/* Approval history */}

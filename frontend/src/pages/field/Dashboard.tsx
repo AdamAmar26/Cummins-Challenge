@@ -10,6 +10,10 @@ import {
   TrendingUp,
   Gauge,
   WifiOff,
+  Brain,
+  Database,
+  BookOpen,
+  Cpu,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useOnlineStatus } from '../../hooks/useOnlineStatus'
@@ -17,6 +21,7 @@ import { useBackendStatus } from '../../hooks/useBackendStatus'
 import { StatusBadge } from '../../components/StatusBadge'
 import { SkeletonDashboard } from '../../components/Skeleton'
 import { fetchTickets } from '../../services/dataService'
+import { fetchSystemStats } from '../../services/api'
 import { db } from '../../services/offlineDb'
 import type { ServiceTicket, TicketStatus } from '../../types'
 import { AppShell } from '@/components/layout/AppShell'
@@ -77,6 +82,7 @@ export default function FieldDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [offlineOnly, setOfflineOnly] = useState(false)
   const [backendWaking, setBackendWaking] = useState(false)
+  const [sysStats, setSysStats] = useState<{ fault_code_count: number; synthetic_ticket_count: number; knowledge_docs: number; agents: string[] } | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true); setError(null)
@@ -134,6 +140,10 @@ export default function FieldDashboard() {
   }, [isOnline])
 
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    fetchSystemStats().then(setSysStats).catch(() => { /* non-fatal */ })
+  }, [])
 
   const activeTickets = tickets.filter(t => t.status !== 'RESOLVED')
   const pending = tickets.filter(t => t.status === 'PENDING_APPROVAL')
@@ -309,6 +319,47 @@ export default function FieldDashboard() {
           <Plus className="h-5 w-5" aria-hidden="true" />
           Report New Issue
         </Button>
+
+        {/* AI System Overview */}
+        {sysStats && (
+          <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-background">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <Brain className="h-4 w-4 text-primary" aria-hidden="true" />
+                <CardTitle className="text-sm font-semibold">Open-Source AI Agent System</CardTitle>
+                <Badge variant="outline" className="ml-auto text-[10px] font-mono border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                  Local · Ollama
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                {[
+                  { icon: Database, label: 'Fault Codes', value: sysStats.fault_code_count, color: 'text-sky-600 dark:text-sky-400' },
+                  { icon: Cpu, label: 'Training Tickets', value: sysStats.synthetic_ticket_count, color: 'text-violet-600 dark:text-violet-400' },
+                  { icon: BookOpen, label: 'Knowledge Docs', value: sysStats.knowledge_docs, color: 'text-amber-600 dark:text-amber-400' },
+                ].map(({ icon: Icon, label, value, color }) => (
+                  <div key={label} className="rounded-md bg-background/80 border border-border p-2.5 text-center">
+                    <Icon className={`h-4 w-4 mx-auto mb-1 ${color}`} aria-hidden="true" />
+                    <p className={`text-lg font-bold tabular-nums ${color}`}>{value}</p>
+                    <p className="text-[10px] text-muted-foreground">{label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {sysStats.agents.map(agent => (
+                  <Badge key={agent} variant="secondary" className="text-[10px] font-mono">
+                    {agent}
+                  </Badge>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-2">
+                Powered by Ollama (llama3 / mistral) with ChromaDB vector RAG, confidence calibration, and Platt scaling.
+                All agents run locally — no data leaves your machine.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.8fr] gap-5">
           {/* Workflow Distribution */}

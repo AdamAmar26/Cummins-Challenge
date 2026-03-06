@@ -1,5 +1,48 @@
 // ---- Shared domain types ----
 
+// ---- Predictive Maintenance Agent ----
+export interface PredictiveFinding {
+  category: string  // 'sensor_threshold' | 'pm_schedule' | 'fault_recurrence' | 'multi_fault'
+  severity: 'low' | 'medium' | 'high' | 'critical'
+  title: string
+  detail: string
+  recommended_action: string
+}
+
+export interface PredictiveAgentOutput {
+  equipment_id?: string | null
+  overall_health: 'good' | 'fair' | 'poor' | 'critical'
+  findings: PredictiveFinding[]
+  proactive_recommendations: string[]
+  estimated_days_to_failure?: number | null
+  data_quality_warning?: string | null
+}
+
+// ---- Parts & Cost Estimation Agent ----
+export interface EstimatedPart {
+  part_name: string
+  part_numbers: string[]
+  system: string
+  unit_cost_usd: number
+  quantity: number
+  labor_hours: number
+  notes?: string | null
+  applicable_codes: string[]
+}
+
+export interface CostEstimationOutput {
+  fault_codes_analyzed: string[]
+  matched_parts: EstimatedPart[]
+  unmatched_codes: string[]
+  parts_cost_usd: number
+  labor_cost_usd: number
+  total_estimated_cost_usd: number
+  labor_hours_total: number
+  labor_rate_per_hour: number
+  confidence: 'high' | 'medium' | 'low'
+  notes: string[]
+}
+
 export type RiskLevel = 'low' | 'medium' | 'high' | 'unknown'
 export type SourceMode = 'llm' | 'fallback'
 export type TicketStatus =
@@ -78,6 +121,11 @@ export interface ServiceTicket {
   created_at: string
   updated_at?: string | null
   synced_at?: string | null
+  equipment_id?: string | null
+  source?: 'manual' | 'telematics' | 'api' | null
+  connectivity_status?: string | null
+  triage_risk_level?: string | null
+  triage_confidence?: number | null
 }
 
 export interface DecisionLog {

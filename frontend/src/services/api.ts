@@ -14,6 +14,8 @@ import type {
   EscalationHotspotsResponse,
   AgentPerformanceResponse,
   ApprovalSlaResponse,
+  PredictiveAgentOutput,
+  CostEstimationOutput,
 } from '../types'
 import { supabase } from '../lib/supabase'
 import { BACKEND_BASE_URL } from '../lib/backendUrl'
@@ -205,5 +207,39 @@ export async function fetchApprovalSla(params?: {
 
 export async function fetchHealth(): Promise<{ status: string }> {
   const res = await api.get('/health')
+  return res.data
+}
+
+// ---- Predictive Maintenance Agent ----
+
+export async function fetchPredictiveInsights(payload: {
+  evidence: Record<string, unknown>
+  equipment_id?: string | null
+  fault_codes?: string[]
+}): Promise<PredictiveAgentOutput> {
+  const res = await api.post('/agent/predictive', payload, { timeout: 30_000 })
+  return res.data
+}
+
+// ---- Parts & Cost Estimation Agent ----
+
+export async function fetchCostEstimate(payload: {
+  fault_codes: string[]
+  suspected_root_causes?: string[]
+  risk_level?: string
+}): Promise<CostEstimationOutput> {
+  const res = await api.post('/agent/cost-estimate', payload, { timeout: 30_000 })
+  return res.data
+}
+
+// ---- Knowledge / System Stats ----
+
+export async function fetchSystemStats(): Promise<{
+  fault_code_count: number
+  synthetic_ticket_count: number
+  knowledge_docs: number
+  agents: string[]
+}> {
+  const res = await api.get('/stats')
   return res.data
 }
