@@ -172,24 +172,25 @@ class PrivateNetworkAccessMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         origin = request.headers.get("origin")
+        # Treat any OPTIONS from an allowed origin as CORS/PNA preflight (Chrome sends
+        # access-control-request-private-network; some clients send only request-method).
         is_preflight = (
             request.method == "OPTIONS"
-            and (
-                request.headers.get("access-control-request-method")
-                or (request.headers.get("access-control-request-private-network") or "").strip().lower() == "true"
-            )
+            and origin
+            and _pna_allow_origin(origin)
         )
 
-        if is_preflight and origin and _pna_allow_origin(origin):
+        if is_preflight:
+            requested_headers = request.headers.get(
+                "access-control-request-headers", "content-type,authorization"
+            )
             allow_origin = origin
             return Response(
                 status_code=204,
                 headers={
                     "Access-Control-Allow-Origin": allow_origin,
                     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-                    "Access-Control-Allow-Headers": request.headers.get(
-                        "access-control-request-headers", "content-type,authorization"
-                    ),
+                    "Access-Control-Allow-Headers": requested_headers,
                     "Access-Control-Allow-Private-Network": "true",
                     "Access-Control-Max-Age": "86400",
                 },

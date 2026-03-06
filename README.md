@@ -181,6 +181,23 @@ Navigate to your Vercel deployment URL. Log in with the Supabase user you create
 
 ---
 
+### Backend running but still "Backend not responding"?
+
+When you open the **Vercel URL** in the browser, the page is on HTTPS. When it tries to call your **local** backend at `http://localhost:8000`, the browser treats that as "private network access" and sends a special preflight (OPTIONS). If that fails or the backend doesn’t respond exactly as Chrome expects, the real request is blocked and you see "Backend not responding" with no errors in the console.
+
+**Recommended fix — use the local frontend when using a local backend:**
+
+1. Start the backend: `.\START_BACKEND.ps1`
+2. In `frontend`, ensure you’re not forcing the backend URL: in `frontend/.env` leave `VITE_BACKEND_URL` unset (or delete it) so the dev server can proxy.
+3. Start the frontend: `cd frontend && npm install && npm run dev`
+4. Open **http://localhost:5173** in the browser (not the Vercel URL).
+
+The Vite dev server proxies all API and WebSocket traffic to `localhost:8000`, so the browser only talks to `localhost:5173`. There’s no cross-origin and no private-network preflight, so everything works and you won’t see "Backend not responding."
+
+If you prefer to keep using the Vercel URL with a local backend, the backend has been updated to accept the browser’s preflight more reliably. Restart the backend after pulling the latest code and try again; if it still fails, use the local frontend (steps above).
+
+---
+
 ### Local frontend development (optional)
 
 If you want to run the frontend locally instead of using Vercel:

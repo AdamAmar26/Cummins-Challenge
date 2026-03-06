@@ -705,8 +705,11 @@ export default function NewTicket() {
       await db.tickets.add({ ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, status: 'DRAFT', assigned_tech: user?.name, offline_created: true, created_at: new Date().toISOString(), synced: false })
       await enqueue('create_ticket', { ticket_id, workflow_id, issue_text: issueText, evidence, location_context: location || undefined, priority, assigned_tech: user?.name, offline_created: true })
       const isOffline = (err as Error & { isBackendOffline?: boolean })?.isBackendOffline
+      const isHostedApp = typeof window !== 'undefined' && !/^localhost$|^127\.0\.0\.1$/i.test(window.location.hostname)
       setError(isOffline
-        ? 'Backend not responding. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
+        ? isHostedApp
+          ? 'Backend unreachable. When using the hosted app, run the backend locally (START_BACKEND.ps1) or use a shared backend. Ticket saved locally and will sync when the backend is available.'
+          : 'Backend not responding. Verify http://localhost:8000/health in a browser. For local dev, VITE_BACKEND_URL should be empty in frontend/.env. Ticket saved locally.'
         : 'Backend error — ticket saved locally and will sync when connection is restored.')
       setTimeout(() => navigate('/field'), 3000)
     } finally {
